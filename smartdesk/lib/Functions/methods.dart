@@ -1,13 +1,10 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:intl/intl.dart';
 
-import '../model/settingmanager.dart';
+import 'displayLink.dart';
 
-void sendReading(String message) async {
+void sendReading(String message) {
   print(message);
-  SettingManager.port.writeBytesFromString(message);
+  DisplayLink.instance.send(message);
 }
 enum ScreenOneMode { time, date }
 

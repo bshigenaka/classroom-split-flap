@@ -5,17 +5,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:smartdesk/DatabaseHelper/databasehelper.dart';
-import 'package:smartdesk/model/settingmanager.dart';
 import 'package:smartdesk/widgets/periodTable.dart';
 import 'package:smartdesk/widgets/screenfour.dart';
 import 'package:smartdesk/widgets/screenthree.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
-/// Stands in for the display and records what is sent to it.
-class FakePort {
-  final sent = <String>[];
-  void writeBytesFromString(String message) => sent.add(message);
-}
+import 'fake_display.dart';
 
 /// Lets real database work finish, then rebuilds.
 Future<void> settle(WidgetTester tester) async {
@@ -144,10 +139,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('a round of picks carries on across screens, and can be reset',
+  testWithDisplay('a round of picks carries on across screens, and can be reset',
       (tester) async {
-    final port = FakePort();
-    SettingManager.port = port;
+    final port = await connectFakeDisplay(tester);
 
     Future<void> openScreen() async {
       // A new key rebuilds the screen, as moving between screens does.

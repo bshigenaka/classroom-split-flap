@@ -5,21 +5,15 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pinput/pinput.dart';
 import 'package:smartdesk/Functions/displayText.dart';
-import 'package:smartdesk/model/settingmanager.dart';
 import 'package:smartdesk/widgets/screentwo.dart';
 
-/// Stands in for the display and records what is sent to it.
-class FakePort {
-  final sent = <String>[];
-  void writeBytesFromString(String message) => sent.add(message);
-}
+import 'fake_display.dart';
 
 void main() {
-  late FakePort port;
+  late FakeDisplay port;
 
   Future<void> open(WidgetTester tester) async {
-    port = FakePort();
-    SettingManager.port = port;
+    port = await connectFakeDisplay(tester);
     await tester.binding.setSurfaceSize(const Size(850, 600));
     await tester
         .pumpWidget(const MaterialApp(home: Scaffold(body: ScreenTwo())));
@@ -39,7 +33,7 @@ void main() {
     expect(code, contains('UNITSAMOUNT $displayLength '));
   });
 
-  testWidgets('accepts every flap character and nothing else', (tester) async {
+  testWithDisplay('accepts every flap character and nothing else', (tester) async {
     await open(tester);
     for (var i = 0; i < displayCharacters.length; i += 10) {
       final end = (i + 10).clamp(0, displayCharacters.length);
@@ -53,7 +47,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Enter and the send button both use the alignment',
+  testWithDisplay('Enter and the send button both use the alignment',
       (tester) async {
     await open(tester);
     final cases = {
@@ -76,7 +70,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('Enter works with a full row, and keeps the focus',
+  testWithDisplay('Enter works with a full row, and keeps the focus',
       (tester) async {
     await open(tester);
     await tester.enterText(find.byType(EditableText), 'good day 1234');
@@ -96,7 +90,7 @@ void main() {
     expect(port.sent, isEmpty);
   });
 
-  testWidgets('the spacebar leaves a blank flap anywhere in a message',
+  testWithDisplay('the spacebar leaves a blank flap anywhere in a message',
       (tester) async {
     await open(tester);
 
@@ -130,7 +124,7 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 
-  testWidgets('color characters show as color panels, and are sent unchanged',
+  testWithDisplay('color characters show as color panels, and are sent unchanged',
       (tester) async {
     await open(tester);
     await tester.tap(find.byIcon(Icons.format_align_left));
