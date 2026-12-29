@@ -24,6 +24,7 @@ class _ScreenthreeState extends State<Screenthree> {
   String? selectedItem;
   List<String> classRomms = [];
   String student = '';
+  PickProgress? progress;
   TextEditingController controller1  = TextEditingController();
   TextEditingController controller2  = TextEditingController();
   DatabaseHelper helper = DatabaseHelper.instance;
@@ -102,8 +103,10 @@ class _ScreenthreeState extends State<Screenthree> {
                         setState(() {
                           selectedItem = newValue;
                           student = '';
+                          progress = null;
                           print(selectedItem);
                         });
+                        _loadProgress();
                       },
                       buttonStyleData: ButtonStyleData(
                         height: 50,
@@ -172,7 +175,11 @@ class _ScreenthreeState extends State<Screenthree> {
                             true);
                         return;
                       }
-                      final picked = getRandomValue(selectedItem!);
+                      final className = selectedItem!;
+                      final picked = (await StudentPicker.instance.pick(className))?.name
+                          ?? 'No values for this key';
+                      if (!mounted || className != selectedItem) return;
+                      _loadProgress();
                       setState(() {
                         student = picked;
                       });
@@ -198,6 +205,23 @@ class _ScreenthreeState extends State<Screenthree> {
                   ),
                   child: Center(child: Text('Selected Student : $student',style: TextStyle(color: Colors.white,fontSize: 16),))),
             ),
+            if (progress != null)
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 10,
+                children: [
+                  Text(progress!.remaining == 0
+                      ? 'Everyone has been picked. The next pick starts over.'
+                      : '${progress!.remaining} of ${progress!.total} students left to pick'),
+                  TextButton.icon(
+                    style: TextButton.styleFrom(foregroundColor: Colors.black),
+                    onPressed: _resetPicks,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Reset picks'),
+                  ),
+                ],
+              ),
 
           ],
           SizedBox(height: 40,),
@@ -531,10 +555,48 @@ class _ScreenthreeState extends State<Screenthree> {
     return 'test';
   }
 
-  String getRandomValue(String key) {
-    final picked = StudentPicker.instance.pick(key, s1[key] ?? []);
-    return picked?.name ?? 'No values for this key';
+  Future<void> _loadProgress() async {
+    final className = selectedItem;
+    if (className == null) return;
+    final loaded = await StudentPicker.instance.progress(className);
+    if (!mounted || className != selectedItem) return;
+    setState(() {
+      progress = loaded;
+    });
   }
+
+  Future<void> _resetPicks() async {
+    final className = selectedItem!;
+    final allClasses = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Reset picks?'),
+        content: const Text(
+            'Everyone goes back in the pool and can be picked again. No students are deleted.'),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('All classes'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text('Only $className'),
+          ),
+        ],
+      ),
+    );
+    if (allClasses == null) return;
+    await StudentPicker.instance.reset(allClasses ? null : className);
+    await _loadProgress();
+  }
+
   Widget getStudens(mapList){
     TextEditingController name = TextEditingController();
     int? uid;

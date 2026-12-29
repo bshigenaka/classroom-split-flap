@@ -144,12 +144,12 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the picker shows and sends a new student each time',
+  testWidgets('a round of picks carries on across screens, and can be reset',
       (tester) async {
     final port = FakePort();
     SettingManager.port = port;
-    String? last;
-    for (var visit = 0; visit < 3; visit++) {
+
+    Future<void> openScreen() async {
       // A new key rebuilds the screen, as moving between screens does.
       await tester.pumpWidget(MaterialApp(
           key: UniqueKey(), home: const Scaffold(body: Screenthree())));
@@ -158,18 +158,44 @@ void main() {
       await settle(tester);
       await tester.tap(find.text('Math').last);
       await settle(tester);
-      for (var i = 0; i < 10; i++) {
-        port.sent.clear();
-        await tester.tap(find.text('Select Random Student'));
-        await tester.pump(const Duration(seconds: 5));
-        expect(port.sent, hasLength(2));
-        expect(port.sent.first, '');
-        final name = port.sent.last;
-        expect(['Ana', 'Ben', 'Cy'], contains(name));
-        expect(name, isNot(last));
-        expect(find.text('Selected Student : $name'), findsOneWidget);
-        last = name;
-      }
     }
+
+    Future<String> pick() async {
+      port.sent.clear();
+      await tester.tap(find.text('Select Random Student'));
+      await settle(tester);
+      await tester.pump(const Duration(seconds: 5));
+      expect(port.sent, hasLength(2));
+      expect(port.sent.first, '');
+      expect(find.text('Selected Student : ${port.sent.last}'), findsOneWidget);
+      return port.sent.last;
+    }
+
+    await openScreen();
+    expect(find.text('3 of 3 students left to pick'), findsOneWidget);
+    final names = [await pick(), await pick()];
+    expect(find.text('1 of 3 students left to pick'), findsOneWidget);
+
+    await openScreen();
+    expect(find.text('1 of 3 students left to pick'), findsOneWidget);
+    names.add(await pick());
+    expect(names.toSet(), {'Ana', 'Ben', 'Cy'});
+    expect(find.text('Everyone has been picked. The next pick starts over.'),
+        findsOneWidget);
+
+    expect(await pick(), isNot(names.last));
+    expect(find.text('2 of 3 students left to pick'), findsOneWidget);
+
+    await tester.tap(find.text('Reset picks'));
+    await settle(tester);
+    await tester.tap(find.text('Cancel'));
+    await settle(tester);
+    expect(find.text('2 of 3 students left to pick'), findsOneWidget);
+    await tester.tap(find.text('Reset picks'));
+    await settle(tester);
+    await tester.tap(find.text('Only Math'));
+    await settle(tester);
+    expect(find.text('3 of 3 students left to pick'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
