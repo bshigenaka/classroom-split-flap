@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 import '../DatabaseHelper/databasehelper.dart';
+import '../Functions/displayText.dart';
 import '../Functions/methods.dart';
 import '../model/cleanUpTimer.dart';
 import '../model/periods.dart';
@@ -433,13 +434,13 @@ class _ScreenFourState extends State<ScreenFour> {
                             if(printmint > 0){
                               print('$printmint printmint');
 
-                              sendReading('${printmint.toString().padLeft(2, '0')} MINUTES');
+                              sendReading(countdownText(printmint));
                               if(timer1 != null){
                                 timer1!.cancel();
                               }
                               coundownTime(printmint);
                               setState(() {
-                                coundownTimeR = '${printmint.toString().padLeft(2, '0')}  MINUTES';
+                                coundownTimeR = countdownText(printmint);
                               });
                             }else{
                               showAlertDialogAdmin(context,
@@ -481,9 +482,9 @@ class _ScreenFourState extends State<ScreenFour> {
           // Stop the timer when the countdown is complete
 
         }else{
-          sendReading('${countdownMinutes.toString().padLeft(2, '0')} MINUTES');
+          sendReading(countdownText(countdownMinutes));
           setState(() {
-            coundownTimeR = '${countdownMinutes.toString().padLeft(2, '0')} MINUTES';
+            coundownTimeR = countdownText(countdownMinutes);
 
 
           });

@@ -33,6 +33,14 @@ void main() {
     expect(code, contains('UNITSAMOUNT $displayLength '));
   });
 
+  test('one minute left is singular, and takes up the same space', () {
+    expect(countdownText(2), '02 MINUTES');
+    expect(countdownText(1), '01 MINUTE ');
+    for (var minutes = 1; minutes < 100; minutes++) {
+      expect(countdownText(minutes), hasLength(displayLength));
+    }
+  });
+
   testWithDisplay('accepts every flap character and nothing else', (tester) async {
     await open(tester);
     for (var i = 0; i < displayCharacters.length; i += 10) {

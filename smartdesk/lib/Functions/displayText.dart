@@ -61,3 +61,8 @@ String alignForDisplay(String message, MessageAlignment alignment) {
       return ' ' * free + message;
   }
 }
+
+/// The time left on the countdown, such as '05 MINUTES'. '01 MINUTE ' ends in a
+/// space, so that it lines up with the others.
+String countdownText(int minutes) =>
+    '${minutes.toString().padLeft(2, '0')} ${minutes == 1 ? 'MINUTE ' : 'MINUTES'}';
