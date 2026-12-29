@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +5,7 @@ import 'package:flutter_svg/svg.dart';
 
 import '../DatabaseHelper/databasehelper.dart';
 import '../Functions/methods.dart';
+import '../Functions/studentPicker.dart';
 import '../model/nameandid.dart';
 import '../model/settingmanager.dart';
 import '../model/student.dart';
@@ -162,25 +161,25 @@ class _ScreenthreeState extends State<Screenthree> {
                         borderRadius: BorderRadius.circular(15.0),
                       ),
                     ),
-                    onPressed: (){
+                    onPressed: () async {
 
-                      setState(() async {
-                        if(selectedItem == null){
-                          showAlertDialogAdmin(   context,
-                              250,
-                              400,
-                              "Please Select Class",
-                              'assets/icon/warning.png',
-                              true);
-                        }else{
-                          student = getRandomValue(selectedItem!.toString());
-                          sendReading('');
-                          await Future.delayed(Duration(seconds: 4));
-                          sendReading(student);
-                        }
-
-                        // sendReading(student);
+                      if(selectedItem == null){
+                        showAlertDialogAdmin(   context,
+                            250,
+                            400,
+                            "Please Select Class",
+                            'assets/icon/warning.png',
+                            true);
+                        return;
+                      }
+                      final picked = getRandomValue(selectedItem!);
+                      setState(() {
+                        student = picked;
                       });
+                      sendReading('');
+                      await Future.delayed(Duration(seconds: 4));
+                      // Skip if another student or class was chosen meanwhile.
+                      if (student == picked) sendReading(picked);
                     }, icon: SvgPicture.asset('assets/svg/random.svg',
                     color: Colors.white,
                     width: 20, // Set the desired width
@@ -533,13 +532,8 @@ class _ScreenthreeState extends State<Screenthree> {
   }
 
   String getRandomValue(String key) {
-    List<StudenNameID> values = s1[key] ?? [];
-    if (values.isEmpty) return 'No values for this key';
-
-    Random random = Random();
-    int randomIndex = random.nextInt(values.length);
-    print(values[randomIndex]);
-    return values[randomIndex].name;
+    final picked = StudentPicker.instance.pick(key, s1[key] ?? []);
+    return picked?.name ?? 'No values for this key';
   }
   Widget getStudens(mapList){
     TextEditingController name = TextEditingController();

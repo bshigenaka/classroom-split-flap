@@ -76,11 +76,11 @@ class DatabaseHelper {
   }
 
 
-  Future<bool> updatePeriodtime(int id, String time) async {
+  Future<bool> updatePeriod(int id, String period, String time) async {
     Database db = await instance.database;
     int rowsUpdated = await db.update(
       table1,
-      {'$table1Time': time},
+      {'$table1Period': period, '$table1Time': time},
       where: '$table1Id = ?',
       whereArgs: [id],
     );

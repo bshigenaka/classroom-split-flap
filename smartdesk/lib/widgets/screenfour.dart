@@ -245,7 +245,7 @@ class _ScreenFourState extends State<ScreenFour> {
                                         return DropdownMenuItem<Periods>(
                                           value: period,
                                           child:
-                                          Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),),
+                                          Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),overflow: TextOverflow.ellipsis,),
                                         );
                                       }).toList(),
                                       value: selectedPeriod,
@@ -258,7 +258,7 @@ class _ScreenFourState extends State<ScreenFour> {
                                       },
                                       buttonStyleData: ButtonStyleData(
                                         height: 50,
-                                        width: 200,
+                                        width: 300,
                                         padding: const EdgeInsets.only(left: 12, right: 14),
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(14),
@@ -279,7 +279,7 @@ class _ScreenFourState extends State<ScreenFour> {
                                       ),
                                       dropdownStyleData: DropdownStyleData(
                                         maxHeight: 250,
-                                        width: 200,
+                                        width: 300,
                                         decoration: BoxDecoration(
                                           borderRadius: BorderRadius.circular(14),
                                           color: Colors.black,
@@ -354,7 +354,7 @@ class _ScreenFourState extends State<ScreenFour> {
                                           return DropdownMenuItem<Periods>(
                                             value: period,
                                             child:
-                                            Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),),
+                                            Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),overflow: TextOverflow.ellipsis,),
                                           );
                                         }).toList(),
                                         value: selectedPeriod,
@@ -367,7 +367,7 @@ class _ScreenFourState extends State<ScreenFour> {
                                         },
                                         buttonStyleData: ButtonStyleData(
                                           height: 50,
-                                          width: 200,
+                                          width: 300,
                                           padding: const EdgeInsets.only(left: 12, right: 14),
                                           decoration: BoxDecoration(
                                             borderRadius: BorderRadius.circular(14),
@@ -388,7 +388,7 @@ class _ScreenFourState extends State<ScreenFour> {
                                         ),
                                         dropdownStyleData: DropdownStyleData(
                                           maxHeight: 250,
-                                          width: 200,
+                                          width: 300,
                                           decoration: BoxDecoration(
                                             borderRadius: BorderRadius.circular(14),
                                             color: Colors.black,
