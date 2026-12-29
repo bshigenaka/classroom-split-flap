@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 /// Number of flap units in the display (UNITSAMOUNT in the board code).
@@ -7,6 +8,21 @@ const int displayLength = 10;
 /// sent anything else doesn't move, so it keeps showing its old character.
 const String displayCharacters =
     r' ABCDEFGHIJKLMNOPQRSTUVWXYZ$&#0123456789:.-?!';
+
+class ColorPanel {
+  const ColorPanel(this.name, this.color);
+
+  final String name;
+  final Color color;
+}
+
+/// Flaps that are a solid color on the real display. The board still knows them
+/// by these characters, so that is what gets typed and sent.
+const Map<String, ColorPanel> colorPanels = {
+  r'$': ColorPanel('Blue', Color(0xFF1E5BD8)),
+  '&': ColorPanel('Red', Color(0xFFD62828)),
+  '#': ColorPanel('Yellow', Color(0xFFFFD21F)),
+};
 
 enum MessageAlignment { left, center, right }
 

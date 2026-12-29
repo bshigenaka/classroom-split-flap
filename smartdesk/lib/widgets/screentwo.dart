@@ -15,6 +15,8 @@ class ScreenTwo extends StatefulWidget {
 
 class _ScreenTwoState extends State<ScreenTwo> {
   TextEditingController controller1  = TextEditingController();
+  static const double _boxGap = 8;
+
   final FocusNode _focusNode = FocusNode();
   MessageAlignment alignment = MessageAlignment.center;
 
@@ -66,6 +68,8 @@ class _ScreenTwoState extends State<ScreenTwo> {
             )
             ),
             SizedBox(height: 30,),
+            Stack(
+              children: [
             Pinput(
               onSubmitted: _handleEnterKeyPressed,
               // Otherwise Enter does nothing once all the flaps are filled in.
@@ -86,6 +90,7 @@ class _ScreenTwoState extends State<ScreenTwo> {
               errorTextStyle: TextStyle(fontSize: 15,color: Colors.red),
 
               length: displayLength,
+              separator: SizedBox(width: _boxGap),
 
               controller: controller1,
               textCapitalization: TextCapitalization.characters,
@@ -121,9 +126,39 @@ class _ScreenTwoState extends State<ScreenTwo> {
                 border: Border.all(color: Colors.redAccent),
               ),
             ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(child: _colorPanels(defaultPinTheme)),
+                ),
+              ],
+            ),
             SizedBox(height: 15,),
-            Text('Letters, numbers, spaces and  \$ & # : . - ? !'),
-            SizedBox(height: 35,),
+            Text('Letters, numbers, spaces and  : . - ? !'),
+            SizedBox(height: 8,),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Color panels:'),
+                for (final entry in colorPanels.entries) ...[
+                  SizedBox(width: 16,),
+                  Text(entry.key, style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(width: 6,),
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: entry.value.color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  SizedBox(width: 6,),
+                  Text(entry.value.name),
+                ],
+              ],
+            ),
+            SizedBox(height: 20,),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -235,6 +270,46 @@ class _ScreenTwoState extends State<ScreenTwo> {
 
           ],
         ),
+    );
+  }
+
+  /// Covers each box holding a color character with that color. Pinput can't
+  /// style boxes one by one, so this row is laid out the same way on top of it.
+  Widget _colorPanels(PinTheme box) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller1,
+      builder: (context, value, _) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < displayLength; i++) ...[
+              if (i > 0) const SizedBox(width: _boxGap),
+              Flexible(
+                child: SizedBox(
+                  width: box.width,
+                  height: box.height,
+                  child: _colorPanel(
+                      i < value.text.length ? colorPanels[value.text[i]] : null),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget? _colorPanel(ColorPanel? panel) {
+    if (panel == null) return null;
+    return Semantics(
+      label: panel.name,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: panel.color,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.black),
+        ),
+      ),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pinput/pinput.dart';
 import 'package:smartdesk/Functions/displayText.dart';
 import 'package:smartdesk/model/settingmanager.dart';
 import 'package:smartdesk/widgets/screentwo.dart';
@@ -128,4 +129,36 @@ void main() {
     }
     await tester.pump(const Duration(seconds: 1));
   }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
+
+  testWidgets('color characters show as color panels, and are sent unchanged',
+      (tester) async {
+    await open(tester);
+    await tester.tap(find.byIcon(Icons.format_align_left));
+    await tester.enterText(find.byType(EditableText), r'A$&# B$');
+    await tester.pump(const Duration(seconds: 1));
+
+    // Each panel must sit exactly on the box of the character it stands for.
+    final boxes = find.descendant(
+        of: find.byType(Pinput), matching: find.byType(AnimatedContainer));
+    expect(boxes, findsNWidgets(displayLength));
+    Iterable<Rect> panels(String name) => tester
+        .widgetList<DecoratedBox>(find.byType(DecoratedBox))
+        .where((box) =>
+            box.decoration is BoxDecoration &&
+            (box.decoration as BoxDecoration).color ==
+                colorPanels.values.firstWhere((p) => p.name == name).color)
+        .map((box) => tester.getRect(find.byWidget(box)))
+        .where((rect) => rect.width > 16); // Leaves out the key.
+    expect(panels('Blue'), [
+      tester.getRect(boxes.at(1)),
+      tester.getRect(boxes.at(6)),
+    ]);
+    expect(panels('Red'), [tester.getRect(boxes.at(2))]);
+    expect(panels('Yellow'), [tester.getRect(boxes.at(3))]);
+
+    await tester.tap(find.text('send'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(port.sent, [r'A$&# B$']);
+    expect(panels('Blue'), isEmpty);
+  });
 }
