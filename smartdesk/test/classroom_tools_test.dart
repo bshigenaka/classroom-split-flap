@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:smartdesk/DatabaseHelper/databasehelper.dart';
+import 'package:smartdesk/model/periods.dart';
+import 'package:smartdesk/widgets/periodDialog.dart';
 import 'package:smartdesk/widgets/periodTable.dart';
 import 'package:smartdesk/widgets/screenfour.dart';
 import 'package:smartdesk/widgets/screenthree.dart';
@@ -137,6 +139,94 @@ void main() {
     await settle(tester);
     expect(find.textContaining('Homeroom - '), findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  testWithDisplay('tables 3 and 4 can be filled, up to 8 periods, and used',
+      (tester) async {
+    final display = await connectFakeDisplay(tester);
+    await tester.binding.setSurfaceSize(const Size(850, 600));
+    await tester
+        .pumpWidget(const MaterialApp(home: Scaffold(body: ScreenFour())));
+    await settle(tester);
+    for (final table in periodTables) {
+      expect(find.text(table), findsOneWidget);
+    }
+
+    // An empty table must not send a period of the table chosen before it.
+    await tester.tap(find.text('Table 3'));
+    await settle(tester);
+    expect(find.textContaining('No periods yet'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField), '1');
+    await tester.tap(find.text('Send'));
+    await settle(tester);
+    expect(find.text('Please Add a Period First'), findsOneWidget);
+    expect(display.sent, isEmpty);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+
+    // Seven periods are added directly, and the eighth by hand.
+    for (var i = 1; i <= 7; i++) {
+      await tester.runAsync(() => DatabaseHelper.instance.insertPeriod({
+            'tabletype': 'Table 3',
+            'period': 'P$i',
+            'time': '11:59 PM',
+          }));
+    }
+    await tester.tap(find.text('View Period'));
+    await settle(tester);
+    final list = find.descendant(
+        of: find.byType(AllTables), matching: find.byType(ListView));
+    await tester.tap(
+        find.descendant(of: list, matching: find.text('Table 3')));
+    await settle(tester);
+    Future<void> scrollTo(Finder finder) async {
+      await tester.dragUntilVisible(finder, list, const Offset(0, -60));
+      await settle(tester);
+    }
+
+    await scrollTo(find.text('Add period'));
+    await tester.tap(find.text('Add period'));
+    await settle(tester);
+    await tester.enterText(
+        find.descendant(
+            of: find.byType(PeriodDialog), matching: find.byType(TextFormField)),
+        'P8');
+    await tester.tap(find.text('Choose time'));
+    await settle(tester);
+    await tester.tap(find.text('OK'));
+    await settle(tester);
+    await tester.tap(find.text('SAVE'));
+    await settle(tester);
+    await scrollTo(find.text('Table 3 is full (8 periods)'));
+    expect(find.text('Add period'), findsNothing);
+
+    // Deleting one makes room again, and touches nothing else.
+    final before = await periodRows(tester);
+    await tester.tap(find.byTooltip('Delete P8'));
+    await settle(tester);
+    await tester.tap(find.text('DELETE'));
+    await settle(tester);
+    expect(find.text('Add period'), findsOneWidget);
+    expect((await periodRows(tester)).map((r) => r['id']),
+        before.where((r) => r['period'] != 'P8').map((r) => r['id']));
+    expect(await tester.runAsync(DatabaseHelper.instance.queryAllRows),
+        hasLength(3));
+
+    // Closing returns to the same table, with the new periods.
+    await tester.tap(find.text('CLOSE'));
+    await settle(tester);
+    await tester.tap(find.text('P1 - 11:59 PM'));
+    await settle(tester);
+    await tester.tap(find.text('P3 - 11:59 PM').last);
+    await settle(tester);
+    expect(find.text('P3 - 11:59 PM'), findsOneWidget);
+    await tester.tap(find.text('Table 1'));
+    await settle(tester);
+    await tester.tap(find.text('Table 3'));
+    await settle(tester);
+    expect(find.text('P3 - 11:59 PM'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWithDisplay('a round of picks carries on across screens, and can be reset',

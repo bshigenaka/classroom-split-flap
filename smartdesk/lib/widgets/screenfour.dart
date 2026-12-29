@@ -32,15 +32,11 @@ class _ScreenFourState extends State<ScreenFour> {
   TextEditingController table = TextEditingController();
   TextEditingController controller2 = TextEditingController();
   DatabaseHelper helper = DatabaseHelper.instance;
-  List<Periods> table1 = [];
-  List<Periods> table2 = [];
 
   String sendtime = DateFormat('hh:mm a').format(DateTime.now());
   TimeOfDay selectedTime = TimeOfDay.now();
   String? selectTable;
   DateTime? dt;
-  List<String> classtables = ['Table 1', 'Table 2'];
-  Map<String, List<Periods>> s1 = {};
   List<String> table_1_times = [
     '09:55 am',
     '10:58 am',
@@ -51,16 +47,13 @@ class _ScreenFourState extends State<ScreenFour> {
     '8:00 PM',
     '03:45 PM',
   ];
-  Future<List<Periods>>? _periodsFuture;
-  // Periods? selectedPeriod2;
-  Periods? selectedPeriod1;
   int? reamindingTime;
 
   String? selectedItem;
   int? setminutes;
   String seconds = '';
-  int selectedIndex = 0;
-  int selectedIndex2 = 0;
+  final Map<String, List<Periods>> tables = {};
+  final Map<String, int?> selectedIds = {};
   List<Periods> times = [];
   List<Periods> period = [
     Periods(tabletype: 'Table 1', period: 'Period 1', time: '09:55 AM'),
@@ -80,13 +73,10 @@ class _ScreenFourState extends State<ScreenFour> {
   ];
   bool check = false;
 
-  String selectedRadio = 'Table 1';
+  String selectedRadio = periodTables.first;
 
   void handleRadioValueChange(String value) {
     setState(() {
-      selectedIndex2 = 0;
-      selectedIndex = 0;
-
       selectedRadio = value;
     });
   }
@@ -113,13 +103,12 @@ class _ScreenFourState extends State<ScreenFour> {
   }
   @override
   void initState() {
-    addperiods();
-    _periodsFuture = getTable1();
+    // The first start fills in the default periods, which must be there to load.
+    addperiods().then((_) => _loadPeriods());
  /*   Future.delayed(Duration(seconds: 1), () {
       print('Delayed operation executed');
     });*/
     check = false;
-    getAlldata();
 
     // TODO: implement initState
     super.initState();
@@ -147,16 +136,16 @@ class _ScreenFourState extends State<ScreenFour> {
                         ),
                       ),
                     ),
-                    Flexible(
-                      flex: 1,
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 20.0),
+                    for (final table in periodTables)
+                      Expanded(
+                        flex: 2,
                         child: RadioListTile(
+                          contentPadding: EdgeInsets.zero,
                           activeColor: Colors.black,
-                          value: 'Table 1',
+                          value: table,
                           groupValue: selectedRadio,
                           title: Text(
-                            'Table 1',
+                            table,
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
@@ -167,25 +156,6 @@ class _ScreenFourState extends State<ScreenFour> {
                           },
                         ),
                       ),
-                    ),
-                    Flexible(
-                      flex: 1,
-                      child: RadioListTile(
-                        activeColor: Colors.black,
-                        value: 'Table 2',
-                        groupValue: selectedRadio,
-                        title: Text(
-                          'Table 2',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        onChanged: (va) {
-                          handleRadioValueChange(va!);
-                        },
-                      ),
-                    ),
                   ],
                 ),
                 SizedBox(height: 20,),
@@ -201,222 +171,91 @@ class _ScreenFourState extends State<ScreenFour> {
                             fontWeight: FontWeight.w700,
                           )),
                     ),
-                    if (selectedRadio == 'Table 1')
-                      StatefulBuilder(
-                          builder: (context, setState) {
-                          return FutureBuilder<List<Periods>>(
+                    if (_periods.isEmpty)
+                      Expanded(
+                        child: Container(
+                          height: 66,
+                          padding: const EdgeInsets.all(8.0),
+                          alignment: Alignment.centerLeft,
+                          child: Text('No periods yet. Add them in View Period.'),
+                        ),
+                      )
+                    else
+                      Padding(
+                        padding: const EdgeInsets.all(8.0),
+                        child: DropdownButtonHideUnderline(
+                          child: DropdownButton2<Periods>(
+                            isExpanded: true,
+                            hint: const Row(
+                              children: [
 
-                            future:  getTable1(),
-                            builder: (context, snapshot) {
-                              if (snapshot.connectionState == ConnectionState.waiting) {
-                                return Center(child: CircularProgressIndicator());
-                              } else if (snapshot.hasError) {
-                                return Center(child: Text('Error: ${snapshot.error}'));
-                              } else if (!snapshot.hasData) {
-                                return Center(child: Text('No data available.'));
-                              } else{
-
-                                List<Periods> items = snapshot.data!;
-                                Periods? selectedPeriod = items[selectedIndex];
-                                selectedPeriod1 = items[selectedIndex];
-
-                                return  Padding(
-                                  padding: const EdgeInsets.all(8.0),
-                                  child: DropdownButtonHideUnderline(
-                                    child: DropdownButton2<Periods>(
-                                      isExpanded: true,
-                                      hint: const Row(
-                                        children: [
-
-                                          Expanded(
-                                            child: Text(
-                                              'Select Time',
-                                              style: TextStyle(
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold,
-                                                color: Colors.white,
-                                              ),
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      items:  items.map((period) {
-                                        return DropdownMenuItem<Periods>(
-                                          value: period,
-                                          child:
-                                          Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),overflow: TextOverflow.ellipsis,),
-                                        );
-                                      }).toList(),
-                                      value: selectedPeriod,
-                                      onChanged: (Periods? newValue) {
-                                        setState(() {
-                                          selectedIndex = items.indexOf(newValue!);
-                                          selectedPeriod1 = newValue;
-
-                                        });
-                                      },
-                                      buttonStyleData: ButtonStyleData(
-                                        height: 50,
-                                        width: 300,
-                                        padding: const EdgeInsets.only(left: 12, right: 14),
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(14),
-                                          border: Border.all(
-                                            color: Colors.black26,
-                                          ),
-                                          color: Colors.black,
-                                        ),
-                                        elevation: 2,
-                                      ),
-                                      iconStyleData: const IconStyleData(
-                                        icon: Icon(
-                                          Icons.arrow_drop_down_outlined,
-                                        ),
-                                        iconSize: 25,
-                                        iconEnabledColor: Colors.white,
-                                        iconDisabledColor: Colors.white,
-                                      ),
-                                      dropdownStyleData: DropdownStyleData(
-                                        maxHeight: 250,
-                                        width: 300,
-                                        decoration: BoxDecoration(
-                                          borderRadius: BorderRadius.circular(14),
-                                          color: Colors.black,
-                                        ),
-                                        // offset: const Offset(-20, 0),
-                                        scrollbarTheme: ScrollbarThemeData(
-                                          radius: const Radius.circular(40),
-                                          thickness: MaterialStateProperty.all(6),
-                                          thumbVisibility: MaterialStateProperty.all(true),
-                                        ),
-                                      ),
-                                      menuItemStyleData: const MenuItemStyleData(
-                                        height: 40,
-                                        padding: EdgeInsets.only(left: 14, right: 14),
-                                      ),
+                                Expanded(
+                                  child: Text(
+                                    'Select Time',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.white,
                                     ),
+                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                );
-                              }
-                              // Convert map keys to a list for easy access
-
-
-
-
+                                ),
+                              ],
+                            ),
+                            items:  _periods.map((period) {
+                              return DropdownMenuItem<Periods>(
+                                value: period,
+                                child:
+                                Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),overflow: TextOverflow.ellipsis,),
+                              );
+                            }).toList(),
+                            value: _selectedPeriod,
+                            onChanged: (Periods? newValue) {
+                              setState(() {
+                                selectedIds[selectedRadio] = newValue!.id;
+                              });
                             },
-
-                          );
-                        }
-                      ),
-
-                    if (selectedRadio == 'Table 2')
-                      StatefulBuilder(
-                          builder: (context, setState) {
-                            return FutureBuilder<List<Periods>>(
-
-                              future:  getTable2(),
-                              builder: (context, snapshot) {
-                                if (snapshot.connectionState == ConnectionState.waiting) {
-                                  return Center(child: CircularProgressIndicator());
-                                } else if (snapshot.hasError) {
-                                  return Center(child: Text('Error: ${snapshot.error}'));
-                                } else if (!snapshot.hasData) {
-                                  return Center(child: Text('No data available.'));
-                                } else{
-
-                                  List<Periods> items = snapshot.data!;
-                                  Periods? selectedPeriod = items[selectedIndex2];
-                                  selectedPeriod1 = items[selectedIndex2];
-
-                                  return  Padding(
-                                    padding: const EdgeInsets.all(8.0),
-                                    child: DropdownButtonHideUnderline(
-                                      child: DropdownButton2<Periods>(
-                                        isExpanded: true,
-                                        hint: const Row(
-                                          children: [
-
-                                            Expanded(
-                                              child: Text(
-                                                'Select Time',
-                                                style: TextStyle(
-                                                  fontSize: 12,
-                                                  fontWeight: FontWeight.bold,
-                                                  color: Colors.white,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        items:  items.map((period) {
-                                          return DropdownMenuItem<Periods>(
-                                            value: period,
-                                            child:
-                                            Text('${period.period} - ${period.time}',style: TextStyle(color: Colors.white),overflow: TextOverflow.ellipsis,),
-                                          );
-                                        }).toList(),
-                                        value: selectedPeriod,
-                                        onChanged: (Periods? newValue) {
-                                          setState(() {
-                                            selectedIndex2 = items.indexOf(newValue!);
-                                            selectedPeriod1 = newValue;
-
-                                          });
-                                        },
-                                        buttonStyleData: ButtonStyleData(
-                                          height: 50,
-                                          width: 300,
-                                          padding: const EdgeInsets.only(left: 12, right: 14),
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(14),
-                                            border: Border.all(
-                                              color: Colors.black26,
-                                            ),
-                                            color: Colors.black,
-                                          ),
-                                          elevation: 2,
-                                        ),
-                                        iconStyleData: const IconStyleData(
-                                          icon: Icon(
-                                            Icons.arrow_drop_down_outlined,
-                                          ),
-                                          iconSize: 25,
-                                          iconEnabledColor: Colors.white,
-                                          iconDisabledColor: Colors.white,
-                                        ),
-                                        dropdownStyleData: DropdownStyleData(
-                                          maxHeight: 250,
-                                          width: 300,
-                                          decoration: BoxDecoration(
-                                            borderRadius: BorderRadius.circular(14),
-                                            color: Colors.black,
-                                          ),
-                                          // offset: const Offset(-20, 0),
-                                          scrollbarTheme: ScrollbarThemeData(
-                                            radius: const Radius.circular(40),
-                                            thickness: MaterialStateProperty.all(6),
-                                            thumbVisibility: MaterialStateProperty.all(true),
-                                          ),
-                                        ),
-                                        menuItemStyleData: const MenuItemStyleData(
-                                          height: 40,
-                                          padding: EdgeInsets.only(left: 14, right: 14),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                }
-                                // Convert map keys to a list for easy access
-
-
-
-
-                              },
-
-                            );
-                          }
+                            buttonStyleData: ButtonStyleData(
+                              height: 50,
+                              width: 300,
+                              padding: const EdgeInsets.only(left: 12, right: 14),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: Colors.black26,
+                                ),
+                                color: Colors.black,
+                              ),
+                              elevation: 2,
+                            ),
+                            iconStyleData: const IconStyleData(
+                              icon: Icon(
+                                Icons.arrow_drop_down_outlined,
+                              ),
+                              iconSize: 25,
+                              iconEnabledColor: Colors.white,
+                              iconDisabledColor: Colors.white,
+                            ),
+                            dropdownStyleData: DropdownStyleData(
+                              maxHeight: 250,
+                              width: 300,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(14),
+                                color: Colors.black,
+                              ),
+                              // offset: const Offset(-20, 0),
+                              scrollbarTheme: ScrollbarThemeData(
+                                radius: const Radius.circular(40),
+                                thickness: MaterialStateProperty.all(6),
+                                thumbVisibility: MaterialStateProperty.all(true),
+                              ),
+                            ),
+                            menuItemStyleData: const MenuItemStyleData(
+                              height: 40,
+                              padding: EdgeInsets.only(left: 14, right: 14),
+                            ),
+                          ),
+                        ),
                       ),
                   ],
                 ),
@@ -537,13 +376,14 @@ class _ScreenFourState extends State<ScreenFour> {
                               width: 1.0), // Border color and width
                         ),
                       ),
-                      onPressed: () {
-                        showDialog(
+                      onPressed: () async {
+                        await showDialog(
                           context: context,
                           builder: (BuildContext context) {
                             return AllTables();
                           },
                         );
+                        await _loadPeriods();
                       },
                       label: Text('View Period'),
                       icon: Icon(Icons.edit)),
@@ -563,11 +403,11 @@ class _ScreenFourState extends State<ScreenFour> {
                         ),
                       ),
                       onPressed: () {
-                        if(selectedPeriod1 == null){
+                        if(_selectedPeriod == null){
                           showAlertDialogAdmin(   context,
                               250,
                               400,
-                              "Please Select Time again",
+                              "Please Add a Period First",
                               'assets/icon/warning.png',
                               true);
                         }else if(setminutes == null){
@@ -579,7 +419,7 @@ class _ScreenFourState extends State<ScreenFour> {
                               true);
 
                         }else{
-                          String givenTime = selectedPeriod1!.time.toString();
+                          String givenTime = _selectedPeriod!.time;
                           // String givenTime = '12:05 AM';
                           DateTime givenDateTime = DateFormat('h:mm a').parse(givenTime);
                           String t1 = DateFormat('hh:mm a').format(DateTime.now());
@@ -657,48 +497,7 @@ class _ScreenFourState extends State<ScreenFour> {
     });
   }
 
-  Future<List<Periods>> getTable1() async {
-    List<Periods> table1 = [];
-    List<Map<String, dynamic>> test = [];
-    test = await helper.queryAllRowsPeriod();
-    for (var item in test) {
-      if (item['tabletype'] == 'Table 1') {
-
-        table1.add(Periods(
-            id: item['id'],
-            tabletype: item['tabletype'],
-            period: item['period'],
-            time: item['time']));
-      }
-    }
-
-    return table1;
-    // Fetch data from your database or data source
-    // For example, using an HTTP request or database query
-    // Return the list of items you want to display in the dropdown.
-  }
-  Future<List<Periods>> getTable2() async {
-    List<Periods> table2 = [];
-    List<Map<String, dynamic>> test = [];
-    test = await helper.queryAllRowsPeriod();
-    for (var item in test) {
-      if (item['tabletype'] == 'Table 2') {
-
-        table2.add(Periods(
-            id: item['id'],
-            tabletype: item['tabletype'],
-            period: item['period'],
-            time: item['time']));
-      }
-    }
-
-    return table2;
-    // Fetch data from your database or data source
-    // For example, using an HTTP request or database query
-    // Return the list of items you want to display in the dropdown.
-  }
-
-  void addperiods() async {
+  Future<void> addperiods() async {
     List<Map<String, dynamic>> test = [];
     test = await helper.queryAllRowsPeriod();
     if (test.isEmpty || test == null) {
@@ -711,29 +510,29 @@ class _ScreenFourState extends State<ScreenFour> {
     }
   }
 
-  Future<Map<String, List<Periods>>> getAlldata() async {
-    List<Map<String, dynamic>> test = [];
-    test = await helper.queryAllRowsPeriod();
-    for (var item in test) {
-      if (item['tabletype'] == 'Table 1') {
-        table1.add(Periods(
-            id: item['id'],
-            tabletype: item['tabletype'],
-            period: item['period'],
-            time: item['time']));
-      } else {
-        table2.add(Periods(
-            tabletype: item['tabletype'],
-            period: item['period'],
-            time: item['time']));
-      }
-    }
+  Future<void> _loadPeriods() async {
+    final rows = await helper.queryAllRowsPeriod();
+    if (!mounted) return;
     setState(() {
+      tables.clear();
+      for (final row in rows) {
+        final period = Periods.fromMap(row);
+        tables.putIfAbsent(period.tabletype, () => []).add(period);
+      }
       check = true;
     });
-
-    return s1;
   }
+
+  List<Periods> get _periods => tables[selectedRadio] ?? [];
+
+  /// The chosen period of the chosen table, or its first one. Null when the
+  /// table is empty.
+  Periods? get _selectedPeriod {
+    if (_periods.isEmpty) return null;
+    return _periods.firstWhere((p) => p.id == selectedIds[selectedRadio],
+        orElse: () => _periods.first);
+  }
+
   @override
   void dispose() {
     if(timer1 != null)

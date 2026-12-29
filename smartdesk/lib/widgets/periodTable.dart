@@ -2,8 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../DatabaseHelper/databasehelper.dart';
 import '../model/periods.dart';
-import '../model/settingmanager.dart';
-import '../screens/mainmenu.dart';
 import 'periodDialog.dart';
 
 class AllTables extends StatefulWidget {
@@ -48,12 +46,6 @@ class _AllTablesState extends State<AllTables> {
                         IconButton(
                             onPressed: () {
                               Navigator.of(context).pop();
-                              SettingManager.mode =4;
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => MainMenu(),
-                                ),
-                              );
                             },
                             icon: Icon(
                               Icons.close,
@@ -120,12 +112,27 @@ class _AllTablesState extends State<AllTables> {
                                         for (final period in periods)
                                           ListTile(
                                             title: Text('${period.period}  ${period.time}'),
-                                            trailing: IconButton(
-                                              tooltip: 'Edit ${period.period}',
-                                              onPressed: () => _editPeriod(context, setState, className, periods, period),
-                                              icon: Icon(Icons.edit),
+                                            trailing: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                IconButton(
+                                                  tooltip: 'Edit ${period.period}',
+                                                  onPressed: () => _editPeriod(context, setState, className, periods, period),
+                                                  icon: Icon(Icons.edit),
+                                                ),
+                                                IconButton(
+                                                  tooltip: 'Delete ${period.period}',
+                                                  onPressed: () => _deletePeriod(context, setState, period),
+                                                  icon: Icon(Icons.delete),
+                                                ),
+                                              ],
                                             ),
                                           ),
+                                        if (periods.length >= maxPeriodsPerTable)
+                                          ListTile(
+                                            title: Text('$className is full ($maxPeriodsPerTable periods)'),
+                                          )
+                                        else
                                         ListTile(
                                           leading: Icon(Icons.add, color: Colors.black),
                                           title: Text('Add period'),
@@ -174,12 +181,6 @@ class _AllTablesState extends State<AllTables> {
                           ),
                           onPressed: () async {
                             Navigator.of(context).pop();
-                            SettingManager.mode =4;
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => MainMenu(),
-                              ),
-                            );
 
 
 
@@ -196,7 +197,7 @@ class _AllTablesState extends State<AllTables> {
   }
 
   Future<Map<String,List<Periods>>> getAlldata() async{
-    Map<String,List<Periods>> s1 = {};
+    Map<String,List<Periods>> s1 = {for (final table in periodTables) table: []};
     List<Map<String, dynamic>> test = [];
     test = await helper.queryAllRowsPeriod();
     for (var item in test) {
@@ -227,5 +228,31 @@ class _AllTablesState extends State<AllTables> {
       ),
     );
     if (saved == true && mounted) refresh(() {});
+  }
+
+  Future<void> _deletePeriod(
+      BuildContext context, StateSetter refresh, Periods period) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${period.period}?'),
+        content: Text('It is removed from ${period.tabletype}.'),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('CANCEL'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('DELETE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await helper.deletePeriod(period.id!);
+    if (mounted) refresh(() {});
   }
 }

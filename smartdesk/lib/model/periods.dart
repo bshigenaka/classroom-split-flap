@@ -1,3 +1,8 @@
+/// The bell schedules a teacher can fill in and switch between.
+const List<String> periodTables = ['Table 1', 'Table 2', 'Table 3', 'Table 4'];
+
+const int maxPeriodsPerTable = 8;
+
 class Periods {
   int? id;
   String period;

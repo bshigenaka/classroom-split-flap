@@ -123,17 +123,9 @@ class DatabaseHelper {
 
   }
 
-  Future<bool> deletePeriodTime(int id) async {
+  Future<void> deletePeriod(int id) async {
     Database db = await instance.database;
-    int rowsdeleted = await db.delete(
-      table,
-      where: '$columnId = ?',
-      whereArgs: [id],
-    );
-    print('Rows updated: $rowsdeleted');
-    return true;
-
-
+    await db.delete(table1, where: '$table1Id = ?', whereArgs: [id]);
   }
 
   Future<bool> delete(int id) async {
