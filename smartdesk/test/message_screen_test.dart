@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:smartdesk/Functions/displayText.dart';
 import 'package:smartdesk/model/settingmanager.dart';
@@ -93,4 +94,38 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     expect(port.sent, isEmpty);
   });
+
+  testWidgets('the spacebar leaves a blank flap anywhere in a message',
+      (tester) async {
+    await open(tester);
+
+    // Types like a Windows keyboard: a key press reaches the text field only
+    // when no shortcut in the app has taken it.
+    Future<void> type(String text) async {
+      for (final char in text.split('')) {
+        if (char == ' ') {
+          expect(await tester.sendKeyEvent(LogicalKeyboardKey.space), isFalse,
+              reason: 'the spacebar was taken by a shortcut');
+        }
+        final now = typed(tester) + char;
+        tester.testTextInput.updateEditingValue(TextEditingValue(
+            text: now,
+            selection: TextSelection.collapsed(offset: now.length)));
+        await tester.pump();
+      }
+    }
+
+    await tester.tap(find.byIcon(Icons.format_align_left));
+    for (final message in ['A B', ' AB', 'A  B', 'A B C D E ', '   ']) {
+      port.sent.clear();
+      await tester.showKeyboard(find.byType(EditableText));
+      await type(message);
+      expect(typed(tester), message);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.tap(find.text('send'));
+      await tester.pump();
+      expect(port.sent, [message, message]);
+    }
+    await tester.pump(const Duration(seconds: 1));
+  }, variant: TargetPlatformVariant.only(TargetPlatform.windows));
 }
