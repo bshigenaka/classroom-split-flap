@@ -1,0 +1,96 @@
+import 'dart:io';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:smartdesk/Functions/displayText.dart';
+import 'package:smartdesk/model/settingmanager.dart';
+import 'package:smartdesk/widgets/screentwo.dart';
+
+/// Stands in for the display and records what is sent to it.
+class FakePort {
+  final sent = <String>[];
+  void writeBytesFromString(String message) => sent.add(message);
+}
+
+void main() {
+  late FakePort port;
+
+  Future<void> open(WidgetTester tester) async {
+    port = FakePort();
+    SettingManager.port = port;
+    await tester.binding.setSurfaceSize(const Size(850, 600));
+    await tester
+        .pumpWidget(const MaterialApp(home: Scaffold(body: ScreenTwo())));
+    await tester.pump();
+  }
+
+  String typed(WidgetTester tester) =>
+      tester.widget<EditableText>(find.byType(EditableText)).controller.text;
+
+  test('the character set matches the board code', () {
+    final code = File('../SplitFlap_Code_NodeMCU/SplitFlap_Code.ino')
+        .readAsStringSync();
+    final list = RegExp(r'letters\[\] = \{(.*)\};').firstMatch(code)!.group(1)!;
+    final onBoard =
+        RegExp("'(.)'").allMatches(list).map((m) => m.group(1)).join();
+    expect(displayCharacters, onBoard);
+    expect(code, contains('UNITSAMOUNT $displayLength '));
+  });
+
+  testWidgets('accepts every flap character and nothing else', (tester) async {
+    await open(tester);
+    for (var i = 0; i < displayCharacters.length; i += 10) {
+      final end = (i + 10).clamp(0, displayCharacters.length);
+      final part = displayCharacters.substring(i, end);
+      await tester.enterText(find.byType(EditableText), part);
+      expect(typed(tester), part);
+    }
+    await tester.enterText(find.byType(EditableText), "hi, @bob%*'(é)");
+    expect(typed(tester), 'HI BOB');
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Enter and the send button both use the alignment',
+      (tester) async {
+    await open(tester);
+    final cases = {
+      Icons.format_align_left: 'hey you',
+      Icons.format_align_center: ' HEY YOU',
+      Icons.format_align_right: '   HEY YOU',
+    };
+    for (final entry in cases.entries) {
+      port.sent.clear();
+      await tester.tap(find.byIcon(entry.key));
+      await tester.enterText(find.byType(EditableText), 'hey you');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(typed(tester), 'HEY YOU');
+      await tester.tap(find.text('send'));
+      await tester.pump();
+      expect(typed(tester), '');
+      expect(port.sent, List.filled(2, entry.value.toUpperCase()));
+    }
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('Enter works with a full row, and keeps the focus',
+      (tester) async {
+    await open(tester);
+    await tester.enterText(find.byType(EditableText), 'good day 1234');
+    await tester.pump();
+    for (var i = 1; i <= 2; i++) {
+      final field = tester.widget<EditableText>(find.byType(EditableText));
+      expect(field.focusNode.hasFocus, isTrue);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pump();
+      expect(port.sent, List.filled(i, 'GOOD DAY 1'));
+    }
+
+    port.sent.clear();
+    await tester.enterText(find.byType(EditableText), '');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pump(const Duration(seconds: 1));
+    expect(port.sent, isEmpty);
+  });
+}
