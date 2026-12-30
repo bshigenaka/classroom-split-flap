@@ -4,6 +4,7 @@ import 'package:smartdesk/model/settingmanager.dart';
 
 import '../widgets/IconButton.dart';
 import '../widgets/Iconbutton2.dart';
+import '../widgets/connectionBanner.dart';
 import '../widgets/screenfour.dart';
 import '../widgets/screenone.dart';
 import '../widgets/screenthree.dart';
@@ -20,7 +21,9 @@ class _MainMenuState extends State<MainMenu> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: SizedBox(
+      body: Stack(
+        children: [
+      SizedBox(
         width: 850,
         child: Row(
           children: [
@@ -97,6 +100,14 @@ class _MainMenuState extends State<MainMenu> {
                         : ScreenFour()
           ],
         ),
+      ),
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ConnectionBanner(),
+          ),
+        ],
       ),
     );
   }

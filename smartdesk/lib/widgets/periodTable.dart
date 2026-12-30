@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../DatabaseHelper/databasehelper.dart';
-import '../model/nameandid.dart';
 import '../model/periods.dart';
-import '../model/settingmanager.dart';
-import '../screens/mainmenu.dart';
+import 'periodDialog.dart';
 
 class AllTables extends StatefulWidget {
 
@@ -15,12 +13,9 @@ class AllTables extends StatefulWidget {
 }
 
 class _AllTablesState extends State<AllTables> {
-  int? uid;
-  TimeOfDay selectedTime = TimeOfDay.now();
   DatabaseHelper helper = DatabaseHelper.instance;
   Map<String,List<Periods>> p1 = {};
   final _formKey = GlobalKey<FormState>();
-  TextEditingController time = TextEditingController();
   @override
   Widget build(BuildContext context) {
     return StatefulBuilder(
@@ -51,12 +46,6 @@ class _AllTablesState extends State<AllTables> {
                         IconButton(
                             onPressed: () {
                               Navigator.of(context).pop();
-                              SettingManager.mode =4;
-                              Navigator.of(context).push(
-                                MaterialPageRoute(
-                                  builder: (context) => MainMenu(),
-                                ),
-                              );
                             },
                             icon: Icon(
                               Icons.close,
@@ -101,7 +90,7 @@ class _AllTablesState extends State<AllTables> {
                               itemBuilder: (context, index) {
                                 if (index >= 0 && index < classKeys.length) {
                                   final className = classKeys[index];
-                                  final students = data[className];
+                                  final periods = data[className]!;
 
                                   return Card(
                                     shape: RoundedRectangleBorder(
@@ -109,6 +98,8 @@ class _AllTablesState extends State<AllTables> {
                                       borderRadius: BorderRadius.circular(10.0), // Border radius
                                     ),
                                     child: ExpansionTile(
+                                      // Keeps the table open when the list reloads after a save.
+                                      key: PageStorageKey<String>(className),
                                       collapsedTextColor: Colors.black,
                                       textColor: Colors.black,
                                       backgroundColor: Colors.black12,
@@ -117,18 +108,37 @@ class _AllTablesState extends State<AllTables> {
                                         style: TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold),
                                       ),
 
-                                      children: students!.map((student) {
-                                        return ListTile(
-                                          title: Text('${student.period}  ${student.time}'),
-                                          trailing: IconButton(
-                                            onPressed: () {
-                                              uid = student.id;
-                                              _selectTime(context, uid!);
-                                            },
-                                            icon: Icon(Icons.edit),
+                                      children: [
+                                        for (final period in periods)
+                                          ListTile(
+                                            title: Text('${period.period}  ${period.time}'),
+                                            trailing: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                IconButton(
+                                                  tooltip: 'Edit ${period.period}',
+                                                  onPressed: () => _editPeriod(context, setState, className, periods, period),
+                                                  icon: Icon(Icons.edit),
+                                                ),
+                                                IconButton(
+                                                  tooltip: 'Delete ${period.period}',
+                                                  onPressed: () => _deletePeriod(context, setState, period),
+                                                  icon: Icon(Icons.delete),
+                                                ),
+                                              ],
+                                            ),
                                           ),
-                                        );
-                                      }).toList(),
+                                        if (periods.length >= maxPeriodsPerTable)
+                                          ListTile(
+                                            title: Text('$className is full ($maxPeriodsPerTable periods)'),
+                                          )
+                                        else
+                                        ListTile(
+                                          leading: Icon(Icons.add, color: Colors.black),
+                                          title: Text('Add period'),
+                                          onTap: () => _editPeriod(context, setState, className, periods),
+                                        ),
+                                      ],
                                     ),
                                   );
                                 } else {
@@ -171,12 +181,6 @@ class _AllTablesState extends State<AllTables> {
                           ),
                           onPressed: () async {
                             Navigator.of(context).pop();
-                            SettingManager.mode =4;
-                            Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (context) => MainMenu(),
-                              ),
-                            );
 
 
 
@@ -193,7 +197,7 @@ class _AllTablesState extends State<AllTables> {
   }
 
   Future<Map<String,List<Periods>>> getAlldata() async{
-    Map<String,List<Periods>> s1 = {};
+    Map<String,List<Periods>> s1 = {for (final table in periodTables) table: []};
     List<Map<String, dynamic>> test = [];
     test = await helper.queryAllRowsPeriod();
     for (var item in test) {
@@ -213,35 +217,42 @@ class _AllTablesState extends State<AllTables> {
 
     return s1;
   }
-  Future<void> _selectTime(BuildContext context,int id) async {
-    String? time;
-    TimeOfDay? picked = await showTimePicker(
+  Future<void> _editPeriod(BuildContext context, StateSetter refresh,
+      String tabletype, List<Periods> periodsInTable, [Periods? existing]) async {
+    final saved = await showDialog<bool>(
       context: context,
-      initialTime: selectedTime,
+      builder: (context) => PeriodDialog(
+        tabletype: tabletype,
+        periodsInTable: periodsInTable,
+        existing: existing,
+      ),
     );
+    if (saved == true && mounted) refresh(() {});
+  }
 
-    if (picked != null && picked != selectedTime)
-
-      setState(() {
-        final hour = picked.hourOfPeriod;
-        final minute = picked.minute;
-        final period = picked.period == DayPeriod.am ? 'AM' : 'PM';
-        final formattedMinute = minute.toString().padLeft(2, '0');
-        time = '$hour:$formattedMinute $period';
-        selectedTime = picked;
-        helper.updatePeriodtime(id!,time!).then((value) {
-
-setState(() {
-
-});
-
-
-        });
-        // selectedTime = DateTime(picked)
-        // selectTime = '$hour:$minute $period';
-        print(selectedTime);
-
-
-      });
+  Future<void> _deletePeriod(
+      BuildContext context, StateSetter refresh, Periods period) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Delete ${period.period}?'),
+        content: Text('It is removed from ${period.tabletype}.'),
+        actions: [
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('CANCEL'),
+          ),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: Colors.red),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('DELETE'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true) return;
+    await helper.deletePeriod(period.id!);
+    if (mounted) refresh(() {});
   }
 }

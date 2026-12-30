@@ -1,3 +1,5 @@
+const int maxClassNameLength = 10;
+
 class Student {
   int? id;
   String name;

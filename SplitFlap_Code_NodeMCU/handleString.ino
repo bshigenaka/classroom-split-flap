@@ -18,12 +18,3 @@ String cleanString(String message) {
   message.toUpperCase();
   return message;
 }
-
-// MAP Slider speed from percentage to 1 - 12
-
-int convertSpeed(String speedSlider) {
-  int speedSliderInt;
-  speedSliderInt = speedSlider.toInt();
-  speedSliderInt = map(speedSliderInt, 1, 100, MINSPEED, MAXSPEED);
-  return speedSliderInt;
-}

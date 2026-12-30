@@ -1,15 +1,7 @@
-import 'dart:async';
-import 'dart:convert';
-import 'dart:typed_data';
 import 'package:dropdown_button2/dropdown_button2.dart';
-import 'package:flutter/services.dart';
-import 'package:serial_port_win32/serial_port_win32.dart';
-
-// import 'package:dart_serial_port/dart_serial_port.dart';
-// import 'package:flutter_libserialport/flutter_libserialport.dart';
 import 'package:flutter/material.dart';
 import 'package:smartdesk/screens/mainmenu.dart';
-import 'model/settingmanager.dart';
+import 'Functions/displayLink.dart';
 
 class Splash extends StatefulWidget {
   const Splash({Key? key}) : super(key: key);
@@ -24,6 +16,7 @@ class _SplashState extends State<Splash> {
   List<String> allports = [];
   // droupDown selection port
   String? selectedItem;
+  bool connecting = false;
 
   @override
   void initState() {
@@ -38,56 +31,33 @@ class _SplashState extends State<Splash> {
     super.dispose();
   }
 
-  void getAllPorts() async{
-    final ports = await SerialPort.getAvailablePorts();
+  void getAllPorts() {
+    final ports = DisplayLink.instance.availablePorts();
     setState(() {
       allports = ports;
+      if (!ports.contains(selectedItem)) selectedItem = null;
     });
-
-
-
   }
-  //Move to main menu screen
-  void check(value) async{
-    SettingManager.port = SerialPort(value, openNow: false, ByteSize: 8, ReadIntervalTimeout: 1, ReadTotalTimeoutConstant: 2,BaudRate: 115200);
-    print(SettingManager.port);
-    try {
-      SettingManager.port.openWithSettings(BaudRate: 115200);
-    } catch (e, s) {
-      SettingManager.port.cancel();
-      showAlertDialog(
-          context,
-          216,
-          380,
-          "Select correct port and try again",
-          'assets/warning.png',
-          true);
 
-      print(s);
-      print(e);
-
-    }
-    SettingManager.port.readBytesSize = 8;
-    String buffer = "4870";
-    SettingManager.port.writeBytesFromString(buffer);
-    var test = await SettingManager.port.readBytesUntil(Uint8List.fromList("\n".codeUnits));
-    print(test);
-    String s = new String.fromCharCodes(test);
-    print(s);
-    if(s.length > 5){
-      // navigate the main screen
-      // SettingManager.port.writeBytesFromString('hi');
+  // Move to the main menu once the display has answered
+  Future<void> check(String name) async {
+    setState(() {
+      connecting = true;
+    });
+    final problem = await DisplayLink.instance.connect(name);
+    if (!mounted) return;
+    if (problem == null) {
       Navigator.pushReplacement(
           context, MaterialPageRoute(builder: (context) => MainMenu()));
-    }else{
-      print('test-----');
+      return;
     }
-
-
+    getAllPorts();
+    setState(() {
+      connecting = false;
+    });
+    showAlertDialog(
+        context, 240, 380, problem, 'assets/icon/warning.png', true);
   }
-
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +119,7 @@ class _SplashState extends State<Splash> {
                 ))
                     .toList(),
                 value: selectedItem,
-                onChanged: (String? newValue) {
+                onChanged: connecting ? null : (String? newValue) {
                   setState(() {
                     selectedItem = newValue;
                     print(selectedItem);
@@ -209,16 +179,24 @@ class _SplashState extends State<Splash> {
             child: ElevatedButton(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.black,
+                  disabledBackgroundColor: Colors.black54,
                   foregroundColor: Colors.black,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(10.0),
                   ),
                 ),
-                onPressed: (){
+                onPressed: connecting ? null : (){
 
               if(selectedItem != null)
-                check(selectedItem);
-            }, child: Text('Connect',style: TextStyle(color: Colors.white),)),
+                check(selectedItem!);
+            }, child: Text(connecting ? 'Connecting...' : 'Connect',style: TextStyle(color: Colors.white),)),
+          ),
+          SizedBox(height: 10,),
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: Colors.black),
+            onPressed: connecting ? null : getAllPorts,
+            icon: Icon(Icons.refresh),
+            label: Text('Refresh ports'),
           )
         ],
       ),

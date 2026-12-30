@@ -1,13 +1,16 @@
-import 'dart:convert';
-import 'dart:typed_data';
-
 import 'package:intl/intl.dart';
 
-import '../model/settingmanager.dart';
+import 'displayLink.dart';
 
-void sendReading(String message) async {
+void sendReading(String message) {
   print(message);
-  SettingManager.port.writeBytesFromString(message);
+  DisplayLink.instance.send(message);
+}
+
+/// Clears the display before showing [message].
+void sendReadingAfterClearing(String message) {
+  print(message);
+  DisplayLink.instance.sendAfterClearing(message);
 }
 enum ScreenOneMode { time, date }
 

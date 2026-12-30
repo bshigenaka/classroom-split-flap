@@ -11,7 +11,6 @@ class SettingManager {
 
   static bool status = false;
   static bool reading = false;
-  static var port;
 
   static String readtingType = "pH";
   static String caliDetails = "Not Calibrated";

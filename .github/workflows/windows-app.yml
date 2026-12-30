@@ -1,0 +1,79 @@
+# Builds the Windows app for each pull request that changes it. The finished app
+# is under "Artifacts" on the page of the run.
+name: Windows app
+
+on:
+  pull_request:
+    paths:
+      - 'smartdesk/**'
+      - '.github/workflows/windows-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-app-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    # Flutter 3.10.6 can't use the Visual Studio 2026 that newer images have.
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: smartdesk
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Get Flutter 3.10.6
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --quiet --depth 1 --branch 3.10.6 https://github.com/flutter/flutter.git
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          "$env:RUNNER_TEMP\flutter\bin" >> $env:GITHUB_PATH
+
+      - name: Build
+        run: |
+          flutter config --no-analytics
+          flutter pub get --enforce-lockfile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter build windows --release
+          exit $LASTEXITCODE
+
+      # So that the app also starts on a computer without the Visual C++ runtime.
+      - name: Add the Visual C++ runtime
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC143.CRT" | Sort-Object FullName | Select-Object -Last 1
+          foreach ($name in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            Copy-Item (Join-Path $crt.FullName $name) build\windows\runner\Release -ErrorAction Stop
+          }
+          Get-ChildItem build\windows\runner\Release -Recurse -Depth 1 | Select-Object FullName, Length | Format-Table -AutoSize -Wrap
+
+      - name: Check that the app starts
+        run: |
+          $app = Start-Process build\windows\runner\Release\smartdesk.exe -PassThru
+          Start-Sleep -Seconds 15
+          $app.Refresh()
+          if ($app.HasExited) { Write-Error "The app closed with code $($app.ExitCode)"; exit 1 }
+          "Window title: $($app.MainWindowTitle)"
+          Stop-Process -Id $app.Id
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: split-flap-windows-app
+          path: smartdesk/build/windows/runner/Release
+          if-no-files-found: error
+
+      # widget_test.dart is left out: it is the counter test of the Flutter
+      # template, and has never matched this app.
+      - name: Test
+        run: |
+          $tests = Get-ChildItem test\*_test.dart | Where-Object Name -ne 'widget_test.dart' | ForEach-Object { "test/$($_.Name)" }
+          flutter test $tests
+          exit $LASTEXITCODE

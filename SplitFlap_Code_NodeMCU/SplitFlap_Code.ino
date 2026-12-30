@@ -13,8 +13,14 @@
 #define ANSWERSIZE 1             //Size of unit's request answer
 #define UNITSAMOUNT 10           //Amount of connected units !IMPORTANT!
 #define FLAPAMOUNT 45            //Amount of Flaps in each unit
-#define MINSPEED 1               //min Speed
-#define MAXSPEED 12              //max Speed
+#define FLAPSPEED 11             //speed of the flaps in rpm. Lower this if flaps stop at the wrong letter
+#define MAXWAITTIME 20000        //longest time in ms to wait for the flaps to stop
+#define MINWAITTIME 2500         //ms before a unit is believed to have stopped. It can take 2 seconds to start moving
+#define CHECKTIME 150            //ms between checks of the units while they move
+#define STOPPEDCHECKS 3          //times in a row that all units must have stopped
+#define RESENDTIME 1000          //ms between sending the letters again while the units move
+#define UNITTRIES 3              //times to try a unit that does not answer, such as one that is asleep
+#define UNITWAKETIME 20          //ms to give a unit to wake up before trying again
 
 //#define serial //uncomment for serial debug messages, no serial messages if this whole line is a comment!                   ###   DISABLES I2C DEBUGGER   ###
 
@@ -23,11 +29,17 @@
 const char letters[] = {' ', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '$', '&', '#', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ':', '.', '-', '?', '!'};
 
 int displayState[UNITSAMOUNT];
+int sentLetters[UNITSAMOUNT];     // Letter position last sent to each unit, or -1
+unsigned long messageTime = 0;    // When the last message was sent
+unsigned long sendTime = 0;       // When its letters were last sent
+unsigned long checkTime = 0;      // When the units were last checked
+int stoppedChecks = 0;
+bool stuckUnits[UNITSAMOUNT];     // Units that never stopped, and are not waited for again until they do
+bool displayReady = true;         // The flaps have stopped, or were waited for long enough
 String writtenLast;
 unsigned long previousMillis = 0;
 
 String alignment =  "default";    // Set DEVICE Allignments to default - Settings are controlled by the application
-String speedslider =     "70";    // Slider Speed Settings
 String devicemode =    "text";    // TEXT MODE to Work with the Application
 
 
@@ -45,6 +57,11 @@ void setup() {
   Serial.begin(115200);
 
   Wire.begin(D1, D2); //For NodeMCU I2C communication - MASTER NODE
+
+  for (int i = 0; i < UNITSAMOUNT; i++) {
+    sentLetters[i] = -1;
+    stuckUnits[i] = false;
+  }
 
 #ifdef serial
   Serial.println("Device started");
@@ -66,7 +83,8 @@ void loop() {
 
     if (inputData == pingKey)             // KEY Value for PING
     {
-      Serial.println(F("connected"));    // <------------- Prints the serial received MSG (Ping & Debugging)
+      // The number tells the application what this code can do. 2 = never waits forever for a unit
+      Serial.println(F("connected 2"));    // <------------- Prints the serial received MSG (Ping & Debugging)
     }
 
     else                                 // If not PING key Process the Data and send to device 
@@ -78,4 +96,8 @@ void loop() {
       showNewData(inputData);               // Pass the values for the Printing functions in SPLITFLAP
     }
   }
+
+#ifdef deviceConnected
+  updateDisplay();
+#endif
 }

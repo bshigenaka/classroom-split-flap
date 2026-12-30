@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:otp_text_field/style.dart';
 import 'package:pinput/pinput.dart';
 
 
+import '../Functions/displayText.dart';
 import '../Functions/methods.dart';
-import 'package:otp_text_field/otp_text_field.dart';
 
 class ScreenTwo extends StatefulWidget {
   const ScreenTwo({Key? key}) : super(key: key);
@@ -17,56 +15,30 @@ class ScreenTwo extends StatefulWidget {
 
 class _ScreenTwoState extends State<ScreenTwo> {
   TextEditingController controller1  = TextEditingController();
-  // final PinputController _pinputController = PinputController();
-  bool _editingField2 = false;
-  int enabledButton = 2;
+  static const double _boxGap = 8;
 
+  final FocusNode _focusNode = FocusNode();
+  MessageAlignment alignment = MessageAlignment.center;
 
-
-  @override
-  void initState() {
-    _focusNode = FocusNode();
-    super.initState();
-    // controller1.addListener(_handleTextChanged);
+  void _send() {
+    sendReading(alignForDisplay(controller1.text, alignment));
   }
-  FocusNode? _focusNode;
 
-  void _handleEnterKeyPressed() {
-    // Handle Enter key press
-    if(controller1.text.isNotEmpty){
-      sendReading(controller1.text!);
-      print(controller1.text!);
-
-    }
-
-
-    // sendReading('1234567890');
-
-    print('Enter key pressed!');
-
+  void _handleEnterKeyPressed(String value) {
+    if (controller1.text.isNotEmpty) _send();
+    // Submitting takes the focus away, so give it back to keep typing.
+    _focusNode.requestFocus();
   }
-  void _handleEnterKeyPressedyy(String value) {
-    // Handle Enter key press
-    if(controller1.text.isNotEmpty)
-      sendReading(controller1.text!);
-    print(controller1.text!);
-    // sendReading('1234567890');
 
-    print('Enter key pressed!');
-
-  }
   @override
   void dispose() {
-    // TODO: implement dispose
-    controller1.clear();
+    controller1.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_editingField2) {
-      FocusScope.of(context).requestFocus(_focusNode);
-    }
     final defaultPinTheme = PinTheme(
 
       width: 90.0,
@@ -84,19 +56,7 @@ class _ScreenTwoState extends State<ScreenTwo> {
 
       ),
     );
-    return    RawKeyboardListener(
-      focusNode: _focusNode!,
-      onKey: (RawKeyEvent event) {
-        if (event is RawKeyDownEvent) {
-          if (event.logicalKey == LogicalKeyboardKey.enter) {
-            _handleEnterKeyPressed();
-            if(controller1.text.isNotEmpty){
-              // controller1.clear();
-            }
-          }
-        }
-      },
-      child: SizedBox(
+    return SizedBox(
         width: 700,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -108,13 +68,13 @@ class _ScreenTwoState extends State<ScreenTwo> {
             )
             ),
             SizedBox(height: 30,),
+            Stack(
+              children: [
             Pinput(
-                onSubmitted: (pin) {
-                  print('hi $pin');
-                },
-              onCompleted: (_){
-                // print('object');
-              },
+              onSubmitted: _handleEnterKeyPressed,
+              // Otherwise Enter does nothing once all the flaps are filled in.
+              closeKeyboardWhenCompleted: false,
+              keyboardType: TextInputType.text,
               cursor: Column(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
@@ -129,15 +89,16 @@ class _ScreenTwoState extends State<ScreenTwo> {
               ),
               errorTextStyle: TextStyle(fontSize: 15,color: Colors.red),
 
-              length: 10,
+              length: displayLength,
+              separator: SizedBox(width: _boxGap),
 
               controller: controller1,
               textCapitalization: TextCapitalization.characters,
               inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[A-Z0-9!@#\$%^&*()]')),
+                DisplayTextFormatter(),
               ],
 
-              // focusNode: focusNode,
+              focusNode: _focusNode,
               autofocus: true,
               androidSmsAutofillMethod:
               AndroidSmsAutofillMethod.smsUserConsentApi,
@@ -151,7 +112,7 @@ class _ScreenTwoState extends State<ScreenTwo> {
 
               validator: (value){
                 if(value!.isEmpty){
-                  return "You must enter a !";
+                  return "Please type a message";
                 }
 
 
@@ -165,7 +126,39 @@ class _ScreenTwoState extends State<ScreenTwo> {
                 border: Border.all(color: Colors.redAccent),
               ),
             ),
-            SizedBox(height: 50,),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: IgnorePointer(child: _colorPanels(defaultPinTheme)),
+                ),
+              ],
+            ),
+            SizedBox(height: 15,),
+            Text('Letters, numbers, spaces and  : . - ? !'),
+            SizedBox(height: 8,),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text('Color panels:'),
+                for (final entry in colorPanels.entries) ...[
+                  SizedBox(width: 16,),
+                  Text(entry.key, style: TextStyle(fontWeight: FontWeight.bold)),
+                  SizedBox(width: 6,),
+                  Container(
+                    width: 16,
+                    height: 16,
+                    decoration: BoxDecoration(
+                      color: entry.value.color,
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  SizedBox(width: 6,),
+                  Text(entry.value.name),
+                ],
+              ],
+            ),
+            SizedBox(height: 20,),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -181,15 +174,15 @@ class _ScreenTwoState extends State<ScreenTwo> {
                   ),
                   child: CircleAvatar(
                     radius: 30,
-                    backgroundColor:enabledButton==1? Colors.black:Colors.white,
+                    backgroundColor:alignment == MessageAlignment.left? Colors.black:Colors.white,
                     child: IconButton(
                       icon: Icon(
                         Icons.format_align_left,
-                        color: enabledButton==1? Colors.white:Colors.black,
+                        color: alignment == MessageAlignment.left? Colors.white:Colors.black,
                       ),
                       onPressed: () {
                         setState(() {
-                          enabledButton=1;
+                          alignment = MessageAlignment.left;
                         });
 
                       },
@@ -209,15 +202,15 @@ class _ScreenTwoState extends State<ScreenTwo> {
                     ),
                     child: CircleAvatar(
                       radius: 30,
-                      backgroundColor:enabledButton==2? Colors.black:Colors.white,
+                      backgroundColor:alignment == MessageAlignment.center? Colors.black:Colors.white,
                       child: IconButton(
                         icon: Icon(
                           Icons.format_align_center,
-                          color: enabledButton==2? Colors.white:Colors.black,
+                          color: alignment == MessageAlignment.center? Colors.white:Colors.black,
                         ),
                         onPressed: () {
                           setState(() {
-                            enabledButton=2;
+                            alignment = MessageAlignment.center;
                           });
                         },
                       ),
@@ -236,15 +229,15 @@ class _ScreenTwoState extends State<ScreenTwo> {
                     ),
                     child: CircleAvatar(
                       radius: 30,
-                      backgroundColor:enabledButton==3? Colors.black:Colors.white,
+                      backgroundColor:alignment == MessageAlignment.right? Colors.black:Colors.white,
                       child: IconButton(
                         icon: Icon(
                           Icons.format_align_right,
-                          color: enabledButton==3? Colors.white:Colors.black,
+                          color: alignment == MessageAlignment.right? Colors.white:Colors.black,
                         ),
                         onPressed: () {
                           setState(() {
-                            enabledButton=3;
+                            alignment = MessageAlignment.right;
                           });
                         },
                       ),
@@ -265,19 +258,7 @@ class _ScreenTwoState extends State<ScreenTwo> {
                     ),
                   ),
                   onPressed: (){
-                    int printlength = 10;
-                    int? whitespace;
-                    if(enabledButton == 2){
-                      whitespace = printlength - controller1.text!.length;
-                      sendReading(addSpacesAroundWord(controller1.text!,whitespace!~/2));
-
-                    }else if(enabledButton == 3){
-                      whitespace = printlength - controller1.text!.length;
-                      sendReading(addSpacesAroundWord(controller1.text!,whitespace));
-                    }else{
-                      sendReading(controller1.text!);
-                    }
-
+                    _send();
                          setState(() {
                            controller1.clear();
                          });
@@ -289,11 +270,46 @@ class _ScreenTwoState extends State<ScreenTwo> {
 
           ],
         ),
-      ),
     );
   }
 
-  String addSpacesAroundWord(String word, int spaces) {
-    return ' ' * spaces + word;
+  /// Covers each box holding a color character with that color. Pinput can't
+  /// style boxes one by one, so this row is laid out the same way on top of it.
+  Widget _colorPanels(PinTheme box) {
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: controller1,
+      builder: (context, value, _) {
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < displayLength; i++) ...[
+              if (i > 0) const SizedBox(width: _boxGap),
+              Flexible(
+                child: SizedBox(
+                  width: box.width,
+                  height: box.height,
+                  child: _colorPanel(
+                      i < value.text.length ? colorPanels[value.text[i]] : null),
+                ),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget? _colorPanel(ColorPanel? panel) {
+    if (panel == null) return null;
+    return Semantics(
+      label: panel.name,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: panel.color,
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: Colors.black),
+        ),
+      ),
+    );
   }
 }
