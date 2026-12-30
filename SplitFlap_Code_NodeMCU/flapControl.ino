@@ -2,14 +2,14 @@
 
 void showNewData(String message) {
   if (writtenLast != message) {
-    showMessage(message, convertSpeed(speedslider));
+    showMessage(message);
   }
   writtenLast = message;
 }
 
 //push message to units
 
-void showMessage(String message, int flapSpeed) {
+void showMessage(String message) {
 
   //Format string per alignment choice
   if (alignment == "default") {
@@ -18,22 +18,17 @@ void showMessage(String message, int flapSpeed) {
 
 #ifdef deviceConnected 
 
-    // wait while display is still moving
-    
-    // but never forever: a unit that is stuck must not stop all later messages
+    // wait while display is still moving, for at most MAXWAITTIME
 
-    unsigned long waitStart = millis();
-    while (isDisplayMoving()) {
-      if (millis() - waitStart > MAXWAITTIME) {
-        Serial.println("Gave up waiting for the display");
-        break;
-      }
-  //#ifdef serial
-      Serial.println("wait for display to stop");
-  //#endif
-      delay(500);
+    while (!displayReady) {
+      updateDisplay();
+      delay(10);
     }
-    
+
+    // units that stand still are asleep, and lose a letter that is sent to them. Checking them wakes them up
+
+    isDisplayMoving();
+
 #endif
 
   //Serial.println(message);
@@ -51,9 +46,25 @@ void showMessage(String message, int flapSpeed) {
 
     //only write to unit if char exists in letter array
     if (currentLetterPosition != -1) {
-      writeToUnit(i, currentLetterPosition, flapSpeed);
+      sentLetters[i] = currentLetterPosition;
     }
   }
+
+  sendLetters();
+  messageTime = millis();
+  stoppedChecks = 0;
+  displayReady = false;
+}
+
+//sends each unit its letter. A unit that already has it does nothing
+
+void sendLetters() {
+  for (int i = 0; i < UNITSAMOUNT; i++) {
+    if (sentLetters[i] != -1) {
+      writeToUnit(i, sentLetters[i], FLAPSPEED);
+    }
+  }
+  sendTime = millis();
 }
 
 //translates char to letter position
@@ -91,13 +102,46 @@ void writeToUnit(int address, int letter, int flapSpeed) {
 
 #ifdef deviceConnected
 
+//--------------follows the flaps until they have stopped
+
+void updateDisplay() {
+  if (displayReady || millis() - checkTime < CHECKTIME) {
+    return;
+  }
+  checkTime = millis();
+
+  if (millis() - messageTime > MAXWAITTIME) {
+    for (int i = 0; i < UNITSAMOUNT; i++) {
+      stuckUnits[i] = checkIfMoving(i) == 1;
+      if (stuckUnits[i]) {
+        Serial.println("Gave up waiting for the display");
+      }
+    }
+    displayReady = true;
+    return;
+  }
+
+  //A unit can fall asleep before it shows its letter, or miss the letter while it sleeps
+  if (millis() - sendTime >= RESENDTIME) {
+    sendLetters();
+  }
+
+  stoppedChecks = isDisplayMoving() ? 0 : stoppedChecks + 1;
+  if (stoppedChecks >= STOPPEDCHECKS && millis() - messageTime >= MINWAITTIME) {
+    displayReady = true;
+  }
+}
+
 //--------------checks if unit in display is currently moving
 
 bool isDisplayMoving() {
   //Request all units moving state and write to array
   for (int i = 0; i < UNITSAMOUNT; i++) {
     displayState[i] = checkIfMoving(i);
-    if (displayState[i] == 1) {
+    if (displayState[i] == 0) {
+      stuckUnits[i] = false;
+    }
+    if (displayState[i] == 1 && !stuckUnits[i]) {
 //#ifdef serial
       Serial.println("A unit in the display is busy");
 //#endif
@@ -119,9 +163,8 @@ int checkIfMoving(int address) {
   int active = -1;
   for (int attempt = 0; attempt < UNITTRIES && active == -1; attempt++) {
     if (attempt > 0) {
-      //wake the unit up, and give it time to do so
-      Wire.beginTransmission(address);
-      Wire.endTransmission();
+      //The request wakes the unit up, so give it time to do so. Never send it an
+      //empty message, because it takes that as a random letter
       delay(UNITWAKETIME);
     }
     Wire.requestFrom(address, ANSWERSIZE, 1);

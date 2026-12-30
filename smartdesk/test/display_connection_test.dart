@@ -103,7 +103,7 @@ void main() {
       installFakeDisplay().reply = 'wait for display to stop\r\n';
       final link = DisplayLink.instance;
       final result = link.connect('COM3');
-      await wait(tester, 1);
+      await wait(tester, 7);
       expect(await result, isNull);
     });
 
@@ -203,12 +203,27 @@ void main() {
         const MaterialApp(home: Scaffold(body: ConnectionBanner())));
     display.report = '0:0\r\n1:0\r\n2:1\r\nA unit in the display is busy\r\n';
     await wait(tester, 14);
-    expect(find.textContaining('stuck'), findsNothing);
+    expect(find.textContaining('from the left'), findsNothing);
     await wait(tester, 12);
-    expect(find.textContaining('flap 3 from the left'), findsOneWidget);
+    expect(find.textContaining('Flap 3 from the left'), findsOneWidget);
 
     display.report = '0:0\r\nDisplay is standing still\r\n';
     await wait(tester, 5);
-    expect(find.textContaining('stuck'), findsNothing);
+    expect(find.textContaining('from the left'), findsNothing);
+  });
+
+  testWithDisplay('names a flap that the board gave up on', (tester) async {
+    final display = await connectFakeDisplay(tester);
+    await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: ConnectionBanner())));
+    display.report = '0:0\r\n4:1\r\nGave up waiting for the display\r\n5:0\r\n';
+    await wait(tester, 9);
+    expect(find.textContaining('Flap 5 from the left'), findsOneWidget);
+    display.report = '4:1\r\nDisplay is standing still\r\n';
+    await wait(tester, 9);
+    expect(find.textContaining('Flap 5 from the left'), findsOneWidget);
+    display.report = '4:0\r\nDisplay is standing still\r\n';
+    await wait(tester, 9);
+    expect(find.textContaining('from the left'), findsNothing);
   });
 }

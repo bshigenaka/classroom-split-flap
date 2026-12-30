@@ -68,7 +68,7 @@ class ConnectionBanner extends StatelessWidget {
                 Expanded(
                   child: Text(
                     stuck != null
-                        ? 'The display is stuck waiting for flap $stuck from the left. Turn it off and on again.'
+                        ? 'Flap $stuck from the left did not stop moving. If the display is wrong or stuck, turn it off and on again.'
                         : connecting
                         ? 'Connecting to the display on ${link.portName}...'
                         : 'Display disconnected. Check the cable. It will reconnect by itself.',

@@ -29,8 +29,7 @@ class DisplayLink extends ChangeNotifier {
   static const _readEvery = Duration(milliseconds: 50);
   static const _checkEvery = Duration(seconds: 2);
 
-  // A full turn of the flaps takes about 8 seconds, and the board gives up on a
-  // unit after 15.
+  // A full turn of the flaps takes about 8 seconds.
   static const _checksUntilStuck = 10;
 
   final DisplayPort Function(String name) _createPort;
@@ -54,8 +53,10 @@ class DisplayLink extends ChangeNotifier {
   int? get stuckFlap => _stuckFlap;
   int? _stuckFlap;
   int _checksWaiting = 0;
+  bool _gaveUp = false;
   String _partialLine = '';
   int _lastUnit = 0;
+  int _stuckUnit = 0;
 
   DisplayPort? _port;
   String? _lastMessage;
@@ -122,12 +123,13 @@ class DisplayLink extends ChangeNotifier {
           _boardVersion = int.tryParse(answer.group(1)!) ?? 1;
           return true;
         }
-        // While its flaps are moving the board reports on 'the display' instead.
-        if (reply.contains('display')) {
-          _boardVersion = 1;
-          return true;
-        }
       }
+    }
+    // The first version of the board code only reports on 'the display' while it
+    // waits for its flaps.
+    if (reply.contains('display')) {
+      _boardVersion = 1;
+      return true;
     }
     return false;
   }
@@ -166,14 +168,23 @@ class DisplayLink extends ChangeNotifier {
       final unit = RegExp(r'^(\d):-?\d+$').firstMatch(line);
       if (unit != null) {
         _lastUnit = int.parse(unit.group(1)!);
+        if (_lastUnit == _stuckUnit && line.endsWith(':0')) _gaveUp = false;
       } else if (line.contains('busy') || line.contains('sleeping')) {
         waiting = true;
-      } else if (line.contains('standing still') || line.contains('gave up')) {
+      } else if (line.contains('standing still')) {
         waiting = false;
+      } else if (line.contains('gave up')) {
+        waiting = false;
+        _gaveUp = true;
+        _stuckUnit = _lastUnit;
       }
     }
     _checksWaiting = waiting ? _checksWaiting + 1 : 0;
-    _setStuckFlap(_checksWaiting >= _checksUntilStuck ? _lastUnit + 1 : null);
+    _setStuckFlap(_gaveUp
+        ? _stuckUnit + 1
+        : _checksWaiting >= _checksUntilStuck
+            ? _lastUnit + 1
+            : null);
   }
 
   void _setStuckFlap(int? flap) {
@@ -208,6 +219,7 @@ class DisplayLink extends ChangeNotifier {
     _port = null;
     _partialLine = '';
     _checksWaiting = 0;
+    _gaveUp = false;
     _stuckFlap = null;
   }
 
