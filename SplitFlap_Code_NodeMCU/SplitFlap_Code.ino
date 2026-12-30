@@ -13,7 +13,7 @@
 #define ANSWERSIZE 1             //Size of unit's request answer
 #define UNITSAMOUNT 10           //Amount of connected units !IMPORTANT!
 #define FLAPAMOUNT 45            //Amount of Flaps in each unit
-#define FLAPSPEED 13             //speed of the flaps in rpm. Lower this if flaps stop at the wrong letter
+#define FLAPSPEED 11             //speed of the flaps in rpm. Lower this if flaps stop at the wrong letter
 #define MAXWAITTIME 20000        //longest time in ms to wait for the flaps to stop
 #define MINWAITTIME 2500         //ms before a unit is believed to have stopped. It can take 2 seconds to start moving
 #define CHECKTIME 150            //ms between checks of the units while they move
