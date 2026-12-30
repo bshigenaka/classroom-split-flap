@@ -20,15 +20,18 @@ class DisplayLink extends ChangeNotifier {
 
   static DisplayLink instance = DisplayLink();
 
-  /// The board answers this with 'connected'.
+  /// The board answers this with 'connected', followed by a number when its code
+  /// is newer than the first version.
   static const pingKey = '4870';
 
-  // The board waits 1 second for more text before it reads a message. Pings any
-  // closer together would run into one, and be shown on the display.
   static const _pings = 3;
   static const _readsPerPing = 40;
   static const _readEvery = Duration(milliseconds: 50);
   static const _checkEvery = Duration(seconds: 2);
+
+  // A full turn of the flaps takes about 8 seconds, and the board gives up on a
+  // unit after 15.
+  static const _checksUntilStuck = 10;
 
   final DisplayPort Function(String name) _createPort;
   final List<String> Function() _listPorts;
@@ -43,6 +46,16 @@ class DisplayLink extends ChangeNotifier {
   /// True from the first good connection, so that the app only reconnects to a
   /// port where it has found a display.
   bool _hadDisplay = false;
+
+  int _boardVersion = 1;
+
+  /// The flap the board has been waiting for all this time, counted from 1 at
+  /// the left, or null when the display is working.
+  int? get stuckFlap => _stuckFlap;
+  int? _stuckFlap;
+  int _checksWaiting = 0;
+  String _partialLine = '';
+  int _lastUnit = 0;
 
   DisplayPort? _port;
   String? _lastMessage;
@@ -104,8 +117,14 @@ class DisplayLink extends ChangeNotifier {
         await Future<void>.delayed(_readEvery);
         if (attempt != _attempt) return false;
         reply += port.read().toLowerCase();
+        final answer = RegExp(r'connected *(\d*)\s*\n').firstMatch(reply);
+        if (answer != null) {
+          _boardVersion = int.tryParse(answer.group(1)!) ?? 1;
+          return true;
+        }
         // While its flaps are moving the board reports on 'the display' instead.
-        if (reply.contains('connected') || reply.contains('display')) {
+        if (reply.contains('display')) {
+          _boardVersion = 1;
           return true;
         }
       }
@@ -120,11 +139,58 @@ class DisplayLink extends ChangeNotifier {
     if (!_port!.write(message)) _drop();
   }
 
+  /// Sends [message] after clearing the display. The board clears it, waits for
+  /// the flaps to stop, and then shows the message.
+  ///
+  /// The first version of the board code can freeze during that wait, so it gets
+  /// the message without the clearing.
+  void sendAfterClearing(String message) {
+    if (_boardVersion >= 2) send('');
+    send(message);
+  }
+
+  /// Reads what the board says about its flaps. The first version of its code
+  /// waits forever for a unit that doesn't stop or doesn't answer.
+  void _readReports() {
+    var text = _partialLine;
+    for (var i = 0; i < 20; i++) {
+      final part = _port!.read();
+      if (part.isEmpty) break;
+      text += part;
+    }
+    final lines = text.split('\n');
+    _partialLine = lines.removeLast();
+
+    var waiting = false;
+    for (final line in lines.map((l) => l.trim().toLowerCase())) {
+      final unit = RegExp(r'^(\d):-?\d+$').firstMatch(line);
+      if (unit != null) {
+        _lastUnit = int.parse(unit.group(1)!);
+      } else if (line.contains('busy') || line.contains('sleeping')) {
+        waiting = true;
+      } else if (line.contains('standing still') || line.contains('gave up')) {
+        waiting = false;
+      }
+    }
+    _checksWaiting = waiting ? _checksWaiting + 1 : 0;
+    _setStuckFlap(_checksWaiting >= _checksUntilStuck ? _lastUnit + 1 : null);
+  }
+
+  void _setStuckFlap(int? flap) {
+    if (_stuckFlap == flap) return;
+    _stuckFlap = flap;
+    _notify();
+  }
+
   void _check() {
     final name = _portName;
     if (name == null) return;
     if (_state == LinkState.connected) {
-      if (!_port!.isAlive || !availablePorts().contains(name)) _drop();
+      if (!_port!.isAlive || !availablePorts().contains(name)) {
+        _drop();
+      } else {
+        _readReports();
+      }
     } else if (_state == LinkState.disconnected &&
         _hadDisplay &&
         availablePorts().contains(name)) {
@@ -140,11 +206,18 @@ class DisplayLink extends ChangeNotifier {
   void _closePort() {
     _port?.close();
     _port = null;
+    _partialLine = '';
+    _checksWaiting = 0;
+    _stuckFlap = null;
   }
 
   void _setState(LinkState state) {
     if (_state == state) return;
     _state = state;
+    _notify();
+  }
+
+  void _notify() {
     // Screens send while they are being built, when widgets can't be updated.
     scheduleMicrotask(() {
       if (!_disposed) notifyListeners();

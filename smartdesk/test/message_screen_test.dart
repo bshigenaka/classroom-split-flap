@@ -151,16 +151,16 @@ void main() {
                 colorPanels.values.firstWhere((p) => p.name == name).color)
         .map((box) => tester.getRect(find.byWidget(box)))
         .where((rect) => rect.width > 16); // Leaves out the key.
-    expect(panels('Blue'), [
+    expect(panels('Red'), [
       tester.getRect(boxes.at(1)),
       tester.getRect(boxes.at(6)),
     ]);
-    expect(panels('Red'), [tester.getRect(boxes.at(2))]);
+    expect(panels('Blue'), [tester.getRect(boxes.at(2))]);
     expect(panels('Yellow'), [tester.getRect(boxes.at(3))]);
 
     await tester.tap(find.text('send'));
     await tester.pump(const Duration(seconds: 1));
     expect(port.sent, [r'A$&# B$']);
-    expect(panels('Blue'), isEmpty);
+    expect(panels('Red'), isEmpty);
   });
 }

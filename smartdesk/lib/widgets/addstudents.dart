@@ -5,6 +5,7 @@ import '../model/nameandid.dart';
 import '../model/settingmanager.dart';
 import '../model/student.dart';
 import '../screens/mainmenu.dart';
+import 'renameClassDialog.dart';
 
 class allStudents extends StatefulWidget {
   const allStudents({Key? key}) : super(key: key);
@@ -137,9 +138,27 @@ class _allStudentsState extends State<allStudents> {
                                       collapsedTextColor: Colors.black,
                                       textColor: Colors.black,
                                       backgroundColor: Colors.black12,
-                                      title: Text(
-                                        'Class: $className',
-                                        style: TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold),
+                                      title: Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              'Class: $className',
+                                              style: TextStyle(fontSize: 18.0, fontWeight: FontWeight.bold),
+                                            ),
+                                          ),
+                                          IconButton(
+                                            tooltip: 'Rename class $className',
+                                            onPressed: () async {
+                                              final renamed = await showDialog<bool>(
+                                                context: context,
+                                                builder: (context) => RenameClassDialog(
+                                                    className: className, classNames: classKeys),
+                                              );
+                                              if (renamed == true && mounted) setState(() {});
+                                            },
+                                            icon: Icon(Icons.edit, size: 18),
+                                          ),
+                                        ],
                                       ),
                                       children: [
                                         Column(

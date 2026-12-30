@@ -55,9 +55,12 @@ class WindowsDisplayPort implements DisplayPort {
   @override
   bool write(String text) {
     if (!_open) return false;
-    // The board drops the last character it gets, which is this ending zero.
-    final length = text.length + 1;
-    final buffer = text.toANSI(allocator: calloc);
+    // The board reads up to a new line, and then drops the last character,
+    // which is this zero. Without the new line it waits for more text, and
+    // messages that arrive close together are shown as one.
+    final line = '$text\x00\n';
+    final length = line.length;
+    final buffer = line.toANSI(allocator: calloc);
     try {
       return _transfer((bytes, overlapped) => WriteFile(_port.handler!,
               buffer.cast(), length, bytes, overlapped)) ==

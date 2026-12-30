@@ -20,7 +20,14 @@ void showMessage(String message, int flapSpeed) {
 
     // wait while display is still moving
     
+    // but never forever: a unit that is stuck must not stop all later messages
+
+    unsigned long waitStart = millis();
     while (isDisplayMoving()) {
+      if (millis() - waitStart > MAXWAITTIME) {
+        Serial.println("Gave up waiting for the display");
+        break;
+      }
   //#ifdef serial
       Serial.println("wait for display to stop");
   //#endif
@@ -64,17 +71,22 @@ int translateLettertoInt(char letterchar) {
 void writeToUnit(int address, int letter, int flapSpeed) {
   int sendArray[2] = {letter, flapSpeed}; //Array with values to send to unit
 
-  Wire.beginTransmission(address);
+  for (int attempt = 0; attempt < UNITTRIES; attempt++) {
+    Wire.beginTransmission(address);
 
-  //Write values to send to slave in buffer
-  for (unsigned int i = 0; i < sizeof sendArray / sizeof sendArray[0]; i++) {
+    //Write values to send to slave in buffer
+    for (unsigned int i = 0; i < sizeof sendArray / sizeof sendArray[0]; i++) {
 #ifdef serial
-    Serial.print("sendArray: ");
-    Serial.println(sendArray[i]);
+      Serial.print("sendArray: ");
+      Serial.println(sendArray[i]);
 #endif
-    Wire.write(sendArray[i]);
+      Wire.write(sendArray[i]);
+    }
+    if (Wire.endTransmission() == 0) { //send values to unit
+      return;
+    }
+    delay(UNITWAKETIME);
   }
-  Wire.endTransmission(); //send values to unit
 }
 
 #ifdef deviceConnected
@@ -91,14 +103,9 @@ bool isDisplayMoving() {
 //#endif
       return true;
 
-      //--------if unit is not available through i2c
-      
-    } else if (displayState[i] == -1) {
-//#ifdef serial
-      Serial.println("A unit in the display is sleeping");
-//#endif
-      return true;
     }
+
+    //--------a unit that does not answer is not waited for, or the display would freeze
   }
 //#ifdef serial
   Serial.println("Display is standing still");
@@ -109,22 +116,23 @@ bool isDisplayMoving() {
 //------------checks if single unit is moving
 
 int checkIfMoving(int address) {
-  int active;
-  Wire.requestFrom(address, ANSWERSIZE, 1);
-  active = Wire.read();
+  int active = -1;
+  for (int attempt = 0; attempt < UNITTRIES && active == -1; attempt++) {
+    if (attempt > 0) {
+      //wake the unit up, and give it time to do so
+      Wire.beginTransmission(address);
+      Wire.endTransmission();
+      delay(UNITWAKETIME);
+    }
+    Wire.requestFrom(address, ANSWERSIZE, 1);
+    active = Wire.read();
+  }
 //#ifdef serial
   Serial.print(address);
   Serial.print(":");
   Serial.print(active);
   Serial.println();
 //#endif
-  if (active == -1) {
-//#ifdef serial
-    Serial.println("Try to wake up unit");
-//#endif
-    Wire.beginTransmission(address);
-    Wire.endTransmission();
-  }
   return active;
 }
 #endif

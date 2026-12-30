@@ -52,7 +52,10 @@ class ConnectionBanner extends StatelessWidget {
     return AnimatedBuilder(
       animation: link,
       builder: (context, _) {
-        if (link.state == LinkState.connected) return const SizedBox.shrink();
+        final stuck = link.stuckFlap;
+        if (link.state == LinkState.connected && stuck == null) {
+          return const SizedBox.shrink();
+        }
         final connecting = link.state == LinkState.connecting;
         return Material(
           color: const Color(0xFFB3261E),
@@ -64,7 +67,9 @@ class ConnectionBanner extends StatelessWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
-                    connecting
+                    stuck != null
+                        ? 'The display is stuck waiting for flap $stuck from the left. Turn it off and on again.'
+                        : connecting
                         ? 'Connecting to the display on ${link.portName}...'
                         : 'Display disconnected. Check the cable. It will reconnect by itself.',
                     style: const TextStyle(color: Colors.white),

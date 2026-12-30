@@ -15,6 +15,9 @@
 #define FLAPAMOUNT 45            //Amount of Flaps in each unit
 #define MINSPEED 1               //min Speed
 #define MAXSPEED 12              //max Speed
+#define MAXWAITTIME 15000        //longest wait in ms for the flaps to stop before showing the next message anyway
+#define UNITTRIES 3              //times to try a unit that does not answer, such as one that is asleep
+#define UNITWAKETIME 20          //ms to give a unit to wake up before trying again
 
 //#define serial //uncomment for serial debug messages, no serial messages if this whole line is a comment!                   ###   DISABLES I2C DEBUGGER   ###
 
@@ -66,7 +69,8 @@ void loop() {
 
     if (inputData == pingKey)             // KEY Value for PING
     {
-      Serial.println(F("connected"));    // <------------- Prints the serial received MSG (Ping & Debugging)
+      // The number tells the application what this code can do. 2 = never waits forever for a unit
+      Serial.println(F("connected 2"));    // <------------- Prints the serial received MSG (Ping & Debugging)
     }
 
     else                                 // If not PING key Process the Data and send to device 

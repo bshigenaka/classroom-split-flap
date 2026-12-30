@@ -183,10 +183,7 @@ class _ScreenthreeState extends State<Screenthree> {
                       setState(() {
                         student = picked;
                       });
-                      sendReading('');
-                      await Future.delayed(Duration(seconds: 4));
-                      // Skip if another student or class was chosen meanwhile.
-                      if (student == picked) sendReading(picked);
+                      sendReadingAfterClearing(picked);
                     }, icon: SvgPicture.asset('assets/svg/random.svg',
                     color: Colors.white,
                     width: 20, // Set the desired width
@@ -299,8 +296,8 @@ class _ScreenthreeState extends State<Screenthree> {
                                     contentPadding: EdgeInsets.fromLTRB(10.0, 10.0, 10.0, 1.0),
                                     fillColor: Colors.white38,
 
-                                    // labelText: "Search Here...",
-                                    hintText: 'class',
+                                    counterText: '',
+                                    hintText: 'class, such as P1',
                                     hintStyle: TextStyle(
                                         fontSize: 12 ),
                                     border: OutlineInputBorder(
@@ -312,17 +309,14 @@ class _ScreenthreeState extends State<Screenthree> {
 
 
                                   ),
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: <TextInputFormatter>[
-                                    FilteringTextInputFormatter.allow(RegExp(r'[0-9]')),
-                                  ],
+                                  maxLength: maxClassNameLength,
                                   cursorColor: Colors.black,
 
                                   style: TextStyle(color: Colors.black,fontSize: 14 ),
                                   controller: controller1,
 
 
-                                  validator: (value) => value!.isEmpty
+                                  validator: (value) => value!.trim().isEmpty
                                       ? 'Please enter the class'
                                       : null,
                                   textInputAction: TextInputAction.next,
@@ -411,7 +405,7 @@ class _ScreenthreeState extends State<Screenthree> {
                                       /*  ScaffoldMessenger.of(context).showSnackBar(
                                     SnackBar(content: Text('Hello, ${controller1.text}!')),
                                   );*/
-                                      Student student = Student(name: controller2.text, className: controller1.text);
+                                      Student student = Student(name: controller2.text, className: _classNamed(controller1.text));
                                       int studentId = await helper.insert(student.toMap());
 
                                       // Query all rows
@@ -553,6 +547,14 @@ class _ScreenthreeState extends State<Screenthree> {
 
     print(allIds);
     return 'test';
+  }
+
+  /// The class called [text], so that 'p1' joins an existing class 'P1'.
+  String _classNamed(String text) {
+    final name = text.trim();
+    return classRomms.firstWhere(
+        (c) => c.toLowerCase() == name.toLowerCase(),
+        orElse: () => name);
   }
 
   Future<void> _loadProgress() async {

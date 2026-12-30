@@ -145,6 +145,13 @@ class DatabaseHelper {
   }
 
 
+  /// Moves every student of one class to a class with another name.
+  Future<void> renameClass(String oldName, String newName) async {
+    Database db = await instance.database;
+    await db.update(table, {columnClass: newName},
+        where: '$columnClass = ?', whereArgs: [oldName]);
+  }
+
   Future<int> insert(Map<String, dynamic> row) async {
     Database db = await instance.database;
     return await db.insert(table, row);

@@ -6,8 +6,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
 import 'package:smartdesk/DatabaseHelper/databasehelper.dart';
 import 'package:smartdesk/model/periods.dart';
+import 'package:smartdesk/model/settingmanager.dart';
+import 'package:smartdesk/screens/mainmenu.dart';
 import 'package:smartdesk/widgets/periodDialog.dart';
 import 'package:smartdesk/widgets/periodTable.dart';
+import 'package:smartdesk/widgets/renameClassDialog.dart';
 import 'package:smartdesk/widgets/screenfour.dart';
 import 'package:smartdesk/widgets/screenthree.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
@@ -248,7 +251,6 @@ void main() {
       port.sent.clear();
       await tester.tap(find.text('Select Random Student'));
       await settle(tester);
-      await tester.pump(const Duration(seconds: 5));
       expect(port.sent, hasLength(2));
       expect(port.sent.first, '');
       expect(find.text('Selected Student : ${port.sent.last}'), findsOneWidget);
@@ -280,6 +282,49 @@ void main() {
     await tester.tap(find.text('Only Math'));
     await settle(tester);
     expect(find.text('3 of 3 students left to pick'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWithDisplay('classes can have letters, and be renamed', (tester) async {
+    await connectFakeDisplay(tester);
+    await tester.binding.setSurfaceSize(const Size(850, 600));
+    SettingManager.mode = 3;
+    await tester.pumpWidget(const MaterialApp(home: MainMenu()));
+    await settle(tester);
+
+    for (final entry in {'Zoe': ' P1 ', 'Yan': 'p1'}.entries) {
+      await tester.tap(find.text('Add Student'));
+      await settle(tester);
+      final fields = find.descendant(
+          of: find.byType(AlertDialog), matching: find.byType(TextFormField));
+      await tester.enterText(fields.at(0), entry.value);
+      await tester.enterText(fields.at(1), entry.key);
+      await tester.tap(find.text('ADD'));
+      await settle(tester);
+    }
+    Future<List<String>> classOf(List<String> names) async => [
+          for (final row in (await tester
+              .runAsync(DatabaseHelper.instance.queryAllRows))!)
+            if (names.contains(row['name'])) row['class'] as String
+        ];
+    expect(await classOf(['Zoe', 'Yan']), ['P1', 'P1']);
+
+    await tester.tap(find.text('View Students'));
+    await settle(tester);
+    await tester.tap(find.byTooltip('Rename class P1'));
+    await settle(tester);
+    final field = find.descendant(
+        of: find.byType(RenameClassDialog), matching: find.byType(TextFormField));
+    await tester.enterText(field, 'math');
+    await tester.tap(find.text('SAVE'));
+    await settle(tester);
+    expect(find.text('Another class already has this name'), findsOneWidget);
+    await tester.enterText(field, 'P2');
+    await tester.tap(find.text('SAVE'));
+    await settle(tester);
+    expect(find.text('Class: P2'), findsOneWidget);
+    expect(await classOf(['Zoe', 'Yan']), ['P2', 'P2']);
+    expect(await classOf(['Ana', 'Ben', 'Cy']), ['Math', 'Math', 'Math']);
     expect(tester.takeException(), isNull);
   });
 }

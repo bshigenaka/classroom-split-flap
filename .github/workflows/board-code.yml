@@ -1,0 +1,40 @@
+# Compiles the NodeMCU code for each pull request that changes it. The code is
+# under "Artifacts" on the page of the run, in a folder with the name that the
+# Arduino IDE needs.
+name: Board code
+
+on:
+  pull_request:
+    paths:
+      - 'SplitFlap_Code_NodeMCU/**'
+      - '.github/workflows/board-code.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Compile
+        env:
+          ARDUINO_BOARD_MANAGER_ADDITIONAL_URLS: https://arduino.esp8266.com/stable/package_esp8266com_index.json
+        run: |
+          mkdir -p out/SplitFlap_Code
+          cp SplitFlap_Code_NodeMCU/*.ino out/SplitFlap_Code/
+          curl -fsSL https://downloads.arduino.cc/arduino-cli/arduino-cli_latest_Linux_64bit.tar.gz | tar xz -C "$RUNNER_TEMP" arduino-cli
+          "$RUNNER_TEMP/arduino-cli" core update-index
+          "$RUNNER_TEMP/arduino-cli" core install esp8266:esp8266@3.1.2
+          "$RUNNER_TEMP/arduino-cli" compile --fqbn esp8266:esp8266:nodemcuv2 --warnings default out/SplitFlap_Code
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: split-flap-board-code
+          path: out
+          if-no-files-found: error

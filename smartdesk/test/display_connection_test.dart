@@ -181,4 +181,34 @@ void main() {
     expect(DisplayLink.instance.state, LinkState.connected);
     expect(display.sent, ['09:00 AM']);
   });
+
+  testWithDisplay('clears first only on a board that cannot freeze doing it',
+      (tester) async {
+    for (final reply in ['connected 2\r\n', 'connected\r\n']) {
+      final display = installFakeDisplay()..reply = reply;
+      final link = DisplayLink.instance;
+      final result = link.connect('COM3');
+      await wait(tester, 1);
+      expect(await result, isNull);
+      link.sendAfterClearing('ANNA');
+      expect(display.sent, reply.contains('2') ? ['', 'ANNA'] : ['ANNA']);
+      if (reply.contains('2')) link.dispose();
+    }
+  });
+
+  testWithDisplay('says so when the board waits too long for a flap',
+      (tester) async {
+    final display = await connectFakeDisplay(tester);
+    await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: ConnectionBanner())));
+    display.report = '0:0\r\n1:0\r\n2:1\r\nA unit in the display is busy\r\n';
+    await wait(tester, 14);
+    expect(find.textContaining('stuck'), findsNothing);
+    await wait(tester, 12);
+    expect(find.textContaining('flap 3 from the left'), findsOneWidget);
+
+    display.report = '0:0\r\nDisplay is standing still\r\n';
+    await wait(tester, 5);
+    expect(find.textContaining('stuck'), findsNothing);
+  });
 }

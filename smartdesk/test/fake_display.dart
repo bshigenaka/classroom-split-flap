@@ -11,13 +11,17 @@ class FakeDisplay implements DisplayPort {
   bool pluggedIn = true;
 
   /// What the board says to a ping. Null for a device that isn't a display.
-  String? reply = 'connected\r\n';
+  String? reply = 'connected 2\r\n';
+
+  /// What the board says every time it is read.
+  String report = '';
 
   /// Pings that get lost, as while the board starts up.
   int ignoredPings = 0;
 
   bool isOpen = false;
   String _incoming = '';
+  bool _reported = false;
 
   List<String> ports() => ['COM1', if (pluggedIn) 'COM3'];
 
@@ -42,7 +46,8 @@ class FakeDisplay implements DisplayPort {
   @override
   String read() {
     final text = _incoming;
-    _incoming = '';
+    _incoming = _reported ? '' : report;
+    _reported = !_reported;
     return text;
   }
 

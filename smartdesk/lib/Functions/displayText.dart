@@ -19,8 +19,8 @@ class ColorPanel {
 /// Flaps that are a solid color on the real display. The board still knows them
 /// by these characters, so that is what gets typed and sent.
 const Map<String, ColorPanel> colorPanels = {
-  r'$': ColorPanel('Blue', Color(0xFF1E5BD8)),
-  '&': ColorPanel('Red', Color(0xFFD62828)),
+  r'$': ColorPanel('Red', Color(0xFFD62828)),
+  '&': ColorPanel('Blue', Color(0xFF1E5BD8)),
   '#': ColorPanel('Yellow', Color(0xFFFFD21F)),
 };
 
